@@ -1,6 +1,6 @@
 # Northern Pinochle: computer players
 
-How the computer players will decide what to do. There are two levels, **Standard** and **Strong**. Nothing is built yet: this is the plan, to be rewritten to describe the players as they are once they exist, with how strong they turned out to be. The rules they follow are in [RULES.md](RULES.md), and how they fit into the program in [DESIGN.md](DESIGN.md).
+How the computer players decide what to do. There are two levels, **Standard** and **Strong**. Standard is built (`packages/bots/src/index.ts`); Strong is still the plan, to be rewritten to describe it as it is once it exists, with how strong it turned out to be. The rules they follow are in [RULES.md](RULES.md), and how they fit into the program in [DESIGN.md](DESIGN.md).
 
 ## What a computer player knows
 
@@ -20,17 +20,19 @@ Both levels value a hand in two parts.
 |---|---|---|---|
 | 4 | 48 | 2 | 50 |
 | 6 | 72 | 3 | 75 |
-| 8 | 96 | 3 | 99 |
+| 8 | 96 | 4 | 100 |
 
 A team that holds the stronger cards takes more than half of these. A player's share is estimated from its Aces (an Ace led first wins its suit unless trumped, since identical cards lose to the one played first), its length and strength in trump, and its counters that can be made safe.
 
-**A teammate's signal.** By custom, a raise and pass of about a tenth of a player's meld tells their teammates how much meld they bring. Both levels signal this way, and read a teammate's raise and pass as about ten times that much meld.
+**What a teammate brings.** By custom, a raise and pass of about a tenth of a player's meld tells their teammates how much meld they bring. Both levels signal this way, and read a teammate's raise and pass as ten times that much meld. A teammate who didn't signal is judged by what they did: one who bid brings some meld, one who passed without bidding brings little, and one who hasn't bid yet is taken to bring little too. In simulated games, the bid winner's teammates brought about 14 to 20 points of meld when they had bid or signalled, and 5 to 8 when they had passed or not yet bid.
+
+**Bids are made.** Both levels bid so that their team makes the bid at least 9 times in 10. Going set costs the whole bid, while a bid that is made scores everything the team took, so there is little to gain from bidding high.
 
 ## Standard
 
 Rules of thumb, simple enough to check by reading the code.
 
-**Bidding.** Its team's likely total is its best meld over the four suits, a teammate's signalled meld, and a share of the trick points by the table above. It raises while the bid is below that total, by the smallest step that keeps it ahead. If it won't bid again but has meld worth signalling, it raises and passes by a tenth of its meld (1 to 10).
+**Bidding.** Its team's likely total is its best meld over the four suits, what a call is likely to add, what its teammates bring (as above), a little for the kitty, and a share of the trick points by the table above, less a safety margin of 5 to 7 points. What a call adds is the meld gained by the best card it could call, times the chance that a teammate holds a copy: about 7 in 10 with 4 players for a card with three copies out, and almost certain with 8. It raises while the bid is below that total, by the smallest step that keeps it ahead. It doesn't outbid a teammate, except to signal. If it won't bid again but has meld worth signalling, it raises and passes by a tenth of its meld (1 to 10).
 
 **Trump.** The suit that gives the most meld plus trick strength (its length in the suit and its high cards in it).
 
@@ -60,7 +62,7 @@ Strong counts cards, as Weirdy's Strong player does, and Northern Pinochle gives
 
 ### Bidding
 
-As Standard, but with a closer estimate of trick points: counting how many of each card exist, its Aces are worth more when it holds several copies, and its 10s and Kings less when Aces of the suit are left for others. It takes into account the bids already made: an opponent's raise and pass signals meld on the other team, and a teammate's tells it how high its team can go. It may stretch a little to win the bid when its meld depends on naming trump.
+As Standard, but with a closer estimate of trick points: counting how many of each card exist, its Aces are worth more when it holds several copies, and its 10s and Kings less when Aces of the suit are left for others. It takes into account the bids already made: an opponent's raise and pass signals meld on the other team, and a teammate's tells it how high its team can go. It may stretch a little to win the bid when its meld depends on naming trump, as long as its bids are still made at least 9 times in 10.
 
 ### Leading
 
@@ -82,14 +84,24 @@ It keeps a high trump back, where it can, to take the last trick and its bonus.
 
 It calls for the card that adds the most meld, weighed by the chance a teammate holds it (from the number of unseen copies). It buries counters that are likely to be lost, keeps the cards it needs to lead and to take the last trick, and avoids burying trump, since the table is told how many it buried.
 
-## How they will be measured
+## How they are measured
 
-As in Weirdy, a script plays thousands of games between computer players with fixed seeds, for 4, 6 and 8 players, and reports:
+`npm run measure -w @pinochle/bots` plays thousands of games between computer players with fixed seeds, for 4, 6 and 8 players, and reports:
 - how often the bid is made, and by how much bids are missed;
 - the average meld, trick points and scores of a hand, and how many hands a game takes;
 - with Strong on one team and Standard on the other, how often each team wins.
 
-A change to a computer player is kept only if it does better over enough games to rule out luck. The aim for Standard is sound play that makes about two bids in three; for Strong, to beat a Standard team clearly.
+Standard players, against each other (200 games for each number of players):
+
+| Players | Bids made | Average bid | Hands a game |
+|---|---|---|---|
+| 4 | 91% | 74 | 12 |
+| 6 | 91% | 111 | 9 |
+| 8 | 92% | 142 | 7 |
+
+Counting the called card raised the average winning bids by about a fifth, to nearer what people bid. They still stay below what the bid winner's team makes (by 50 to 75 points on average), because each player stops raising once it is ahead, and the bid is set by the second-best hand at the table.
+
+A change to a computer player is kept only if it does better over enough games to rule out luck. The aim for both levels is to make the bid at least 9 times in 10; for Strong, also to beat a Standard team clearly.
 
 ## Ideas for later
 
