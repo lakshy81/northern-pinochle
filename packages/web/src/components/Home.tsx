@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { LEVELS, type Level } from "@pinochle/bots";
 import { PLAYER_COUNTS } from "@pinochle/engine";
+import { CODE_LENGTH, MELD_SETTINGS, NAME_MAX_LENGTH, cleanCode } from "@pinochle/protocol";
 import type { MeldSetting } from "../game/client";
 import { HowToPlay } from "./Rules";
 
@@ -8,7 +9,6 @@ const NAME_KEY = "pinochle.name";
 const PLAYERS_KEY = "pinochle.players";
 const MELD_KEY = "pinochle.meld";
 const LEVEL_KEY = "pinochle.level";
-export const NAME_MAX_LENGTH = 20;
 
 export interface GameSetup {
   name: string;
@@ -34,19 +34,86 @@ function remember(key: string, value: string): void {
   }
 }
 
-const MELD_HINTS: Record<MeldSetting, string> = {
-  proposed: "The game proposes your best meld; you can change it before declaring.",
-  byHand: "You find your meld yourself, as at a real table.",
+export const MELD_NAMES: Record<MeldSetting, string> = { proposed: "Proposed", byHand: "By hand" };
+export const MELD_HINTS: Record<MeldSetting, string> = {
+  proposed: "The game proposes each player's best meld; they can change it before declaring.",
+  byHand: "Players find their meld themselves, as at a real table.",
 };
 
-const LEVEL_NAMES: Record<Level, string> = { standard: "Standard", strong: "Strong" };
+export const LEVEL_NAMES: Record<Level, string> = { standard: "Standard", strong: "Strong" };
 const LEVEL_HINTS: Record<Level, string> = {
   standard: "The computer players play by rules of thumb.",
   strong: "The computer players count cards and play the tricks more cleverly.",
 };
 
-export function Home({ onPractice }: { onPractice: (setup: GameSetup) => void }) {
+/** A row of buttons for choosing one option, with a hint about the chosen one. */
+function Choice<T extends string | number>(props: {
+  legend: string;
+  options: readonly T[];
+  value: T;
+  names?: Record<T, string>;
+  hint?: string;
+  wide?: boolean;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <fieldset>
+      <legend>{props.legend}</legend>
+      <div className="choices">
+        {props.options.map((option) => (
+          <button
+            key={option}
+            type="button"
+            className={["choice", props.wide ? "level" : "", option === props.value ? "selected" : ""].filter(Boolean).join(" ")}
+            aria-pressed={option === props.value}
+            onClick={() => props.onChange(option)}
+          >
+            {props.names ? props.names[option] : option}
+          </button>
+        ))}
+      </div>
+      {props.hint && <p className="hint">{props.hint}</p>}
+    </fieldset>
+  );
+}
+
+export function PlayersChoice(props: { value: number; hint: string; onChange: (players: number) => void }) {
+  return <Choice legend="Players" options={PLAYER_COUNTS} value={props.value} hint={props.hint} onChange={props.onChange} />;
+}
+
+export function MeldChoice(props: { value: MeldSetting; onChange: (meld: MeldSetting) => void }) {
+  return (
+    <Choice legend="Meld" options={MELD_SETTINGS} names={MELD_NAMES} value={props.value} hint={MELD_HINTS[props.value]} wide onChange={props.onChange} />
+  );
+}
+
+export function LevelChoice(props: { value: Level; onChange: (level: Level) => void }) {
+  return (
+    <Choice
+      legend="Computer players"
+      options={LEVELS}
+      names={LEVEL_NAMES}
+      value={props.value}
+      hint={LEVEL_HINTS[props.value]}
+      wide
+      onChange={props.onChange}
+    />
+  );
+}
+
+interface HomeProps {
+  /** A room code from a shared link: the screen offers to join that game. */
+  initialCode?: string;
+  /** Why the last online game ended, if it did on its own. */
+  error?: string | null;
+  onPractice: (setup: GameSetup) => void;
+  onCreate: (name: string) => void;
+  onJoin: (name: string, code: string) => void;
+}
+
+export function Home({ initialCode = "", error = null, onPractice, onCreate, onJoin }: HomeProps) {
   const [name, setName] = useState(() => remembered(NAME_KEY) ?? "");
+  const [code, setCode] = useState(initialCode);
   const [players, setPlayers] = useState(() => {
     const saved = Number(remembered(PLAYERS_KEY));
     return (PLAYER_COUNTS as readonly number[]).includes(saved) ? saved : 4;
@@ -54,22 +121,28 @@ export function Home({ onPractice }: { onPractice: (setup: GameSetup) => void })
   const [meld, setMeld] = useState<MeldSetting>(() => (remembered(MELD_KEY) === "byHand" ? "byHand" : "proposed"));
   const [level, setLevel] = useState<Level>(() => (remembered(LEVEL_KEY) === "strong" ? "strong" : "standard"));
   const trimmed = name.trim();
+  const validCode = cleanCode(code);
 
-  function start(event: FormEvent) {
-    event.preventDefault();
-    if (!trimmed) return;
-    remember(NAME_KEY, trimmed);
-    remember(PLAYERS_KEY, String(players));
-    remember(MELD_KEY, meld);
-    remember(LEVEL_KEY, level);
-    onPractice({ name: trimmed, players, meld, level });
+  /** Runs `then` with the name, once it's remembered for next time. */
+  function withName(then: (name: string) => void) {
+    return (event?: FormEvent) => {
+      event?.preventDefault();
+      if (!trimmed) return;
+      remember(NAME_KEY, trimmed);
+      then(trimmed);
+    };
   }
 
   return (
     <main className="home">
       <h1>Northern Pinochle</h1>
       <p className="tagline">A team trick-taking game. Bid, meld, then take the tricks.</p>
-      <form className="panel" onSubmit={start}>
+      {error && (
+        <p className="notice" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="panel">
         <label className="field">
           Your name
           <input
@@ -80,61 +153,53 @@ export function Home({ onPractice }: { onPractice: (setup: GameSetup) => void })
             placeholder="Name"
           />
         </label>
-        <h2>Practice</h2>
-        <fieldset>
-          <legend>Players</legend>
-          <div className="choices">
-            {PLAYER_COUNTS.map((count) => (
-              <button
-                key={count}
-                type="button"
-                className={count === players ? "choice selected" : "choice"}
-                aria-pressed={count === players}
-                onClick={() => setPlayers(count)}
-              >
-                {count}
-              </button>
-            ))}
-          </div>
-          <p className="hint">
-            You and {players - 1} computer players, on this device: {players / 2} to a team.
-          </p>
-        </fieldset>
-        <fieldset>
-          <legend>Meld</legend>
-          <div className="choices">
-            {(["proposed", "byHand"] as const).map((option) => (
-              <button
-                key={option}
-                type="button"
-                className={option === meld ? "choice level selected" : "choice level"}
-                aria-pressed={option === meld}
-                onClick={() => setMeld(option)}
-              >
-                {option === "proposed" ? "Proposed" : "By hand"}
-              </button>
-            ))}
-          </div>
-          <p className="hint">{MELD_HINTS[meld]}</p>
-        </fieldset>
-        <fieldset>
-          <legend>Computer players</legend>
-          <div className="choices">
-            {LEVELS.map((option) => (
-              <button
-                key={option}
-                type="button"
-                className={option === level ? "choice level selected" : "choice level"}
-                aria-pressed={option === level}
-                onClick={() => setLevel(option)}
-              >
-                {LEVEL_NAMES[option]}
-              </button>
-            ))}
-          </div>
-          <p className="hint">{LEVEL_HINTS[level]}</p>
-        </fieldset>
-        <button type="submit" className="primary wide" disabled={!trimmed}>
+      </div>
+
+      <section className="panel" aria-labelledby="friends">
+        <h2 id="friends">Play with family and friends</h2>
+        {!initialCode && (
+          <button type="button" className="primary wide" disabled={!trimmed} onClick={() => withName(onCreate)()}>
+            Create a game
+          </button>
+        )}
+        <form className="join" onSubmit={withName((n) => validCode && onJoin(n, validCode))}>
+          <label className="field">
+            {initialCode ? "Game code" : "Or join with a code"}
+            <input
+              value={code}
+              onChange={(e) => setCode(e.target.value.toUpperCase())}
+              maxLength={CODE_LENGTH + 2}
+              autoCapitalize="characters"
+              autoComplete="off"
+              placeholder="ABCD"
+              className="code-input"
+            />
+          </label>
+          <button type="submit" className={initialCode ? "primary" : "secondary"} disabled={!trimmed || !validCode}>
+            Join game
+          </button>
+        </form>
+      </section>
+
+      <form
+        className="panel"
+        aria-labelledby="practice"
+        onSubmit={withName((n) => {
+          remember(PLAYERS_KEY, String(players));
+          remember(MELD_KEY, meld);
+          remember(LEVEL_KEY, level);
+          onPractice({ name: n, players, meld, level });
+        })}
+      >
+        <h2 id="practice">Practice</h2>
+        <PlayersChoice
+          value={players}
+          hint={`You and ${players - 1} computer players, on this device: ${players / 2} to a team.`}
+          onChange={setPlayers}
+        />
+        <MeldChoice value={meld} onChange={setMeld} />
+        <LevelChoice value={level} onChange={setLevel} />
+        <button type="submit" className={initialCode ? "secondary wide" : "primary wide"} disabled={!trimmed}>
           Start practice
         </button>
       </form>

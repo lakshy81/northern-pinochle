@@ -22,7 +22,7 @@ The full rules are in [RULES.md](RULES.md).
 
 ## Playing it
 
-A practice game against computer players runs in the browser. With Node.js installed (the version in `.node-version`), in this folder: `npm install` once, then `npm run dev`, and open http://localhost:5174. Online games come next; see [DESIGN.md](DESIGN.md).
+With Node.js installed (the version in `.node-version`), in this folder: `npm install` once, then `npm run dev:wifi`. Open the address it prints (like http://192.168.1.180:5174) on phones and computers on the same Wi-Fi: Create a game, share the code or link, and choose the teams; or play a practice game against computer players. `npm run dev` does the same for this computer only. See [DESIGN.md](DESIGN.md).
 
 ## Documents
 

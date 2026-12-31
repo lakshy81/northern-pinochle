@@ -8,6 +8,7 @@ import {
   type Suit,
   type Team,
   combinationName,
+  lowestBid,
   parseCardId,
   parseCardKind,
   scoreMeld,
@@ -71,16 +72,28 @@ export function bidText(view: PlayerView, index: number, seats: readonly Seat[],
 }
 
 /**
- * What a seat did in the bidding, for its box: "Bid 55", "Bid 55 and passed" (a raise and pass),
- * "Bid 55, passed" (passed later), "Passed", or nothing before its first turn.
+ * How much the bid at `index` raised the bid by: from the bid before it, or for the first bid from
+ * the lowest bid (so opening at the lowest bid raises it by 0).
+ */
+export function raiseOf(view: PlayerView, index: number): number | null {
+  const entry = view.bids[index];
+  if (!entry || entry.bid === null) return null;
+  const before = view.bids.slice(0, index).reduce<number | null>((high, b) => (b.bid !== null && (high === null || b.bid > high) ? b.bid : high), null);
+  return entry.bid - (before ?? lowestBid(view.playerCount));
+}
+
+/**
+ * What a seat did in the bidding, for its box: "Bid 55 (+2)", "Bid 55 (+3) & passed" (a raise
+ * and pass), "Bid 55, passed" (passed later), "Passed", or nothing before its first turn.
  */
 export function biddingText(view: PlayerView, seat: number): string {
-  const own = view.bids.filter((b) => b.seat === seat);
+  const own = view.bids.flatMap((b, index) => (b.seat === seat ? [{ ...b, index }] : []));
   const last = [...own].reverse().find((b) => b.bid !== null);
   const passed = own.some((b) => b.pass);
   if (!last) return passed ? "Passed" : "";
-  if (!passed) return `Bid ${last.bid}`;
-  return last.pass ? `Bid ${last.bid} and passed` : `Bid ${last.bid}, passed`;
+  const raised = `Bid ${last.bid} (+${raiseOf(view, last.index)})`;
+  if (!passed) return raised;
+  return last.pass ? `${raised} & passed` : `Bid ${last.bid}, passed`;
 }
 
 /** Card ids as cards, sorted by suit and then rank, highest first. */

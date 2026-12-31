@@ -6,14 +6,16 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "npm run dev -w @pinochle/web",
-    "dev:wifi": "npm run dev -w @pinochle/web -- --host",
+    "dev": "tsx watch --clear-screen=false packages/server/src/main.ts --dev --port 5174",
+    "dev:wifi": "tsx watch --clear-screen=false packages/server/src/main.ts --dev --wifi --port 5174",
     "build": "npm run build -w @pinochle/web",
+    "start": "npm run build && tsx packages/server/src/main.ts --wifi",
+    "serve": "tsx packages/server/src/main.ts --public",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "typecheck": "tsc --noEmit",
     "check": "npm run typecheck && npm test",
-    "check:all": "npm run check && npm run test:e2e"
+    "check:all": "npm run check && npm run build && npm run test:e2e"
   },
   "devDependencies": {
     "typescript": "^7.1.2",

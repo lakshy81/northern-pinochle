@@ -1,15 +1,15 @@
 // How the table screen talks to a game. It only uses this interface, so the same screen can show
-// a practice game (everything in the browser) and, later, an online one (through the server).
+// a practice game (everything in the browser) and an online one (through the server).
 
 import type { Action, PlayerView } from "@pinochle/engine";
+import type { MeldSetting, Reaction } from "@pinochle/protocol";
+
+export type { MeldSetting };
 
 export interface Seat {
   name: string;
   computer: boolean;
 }
-
-/** How meld is declared: the game proposes each player's best meld, or players build it by hand. */
-export type MeldSetting = "proposed" | "byHand";
 
 export interface ClientStatus {
   paused: boolean;
@@ -38,6 +38,8 @@ export interface ClientStatus {
 }
 
 export interface GameClient {
+  /** An online game: other people are playing, so only the host pauses, and there are reactions. */
+  readonly online: boolean;
   /** The seats, in playing order. */
   readonly seats: readonly Seat[];
   /** The seat of the person using this device. */
@@ -62,4 +64,8 @@ export interface GameClient {
   nextHand(): void;
   pause(): void;
   resume(): void;
+  /** Online: sends a reaction to everyone. */
+  react?(reaction: Reaction): void;
+  /** Online: calls `listener` for each player's reaction. Returns a function that stops it. */
+  onReaction?(listener: (seat: number, reaction: Reaction) => void): () => void;
 }

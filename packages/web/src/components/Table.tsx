@@ -12,7 +12,9 @@ import {
   teamOf,
   unitsFor,
 } from "@pinochle/engine";
+import { REACTIONS, REACTION_NAMES, type Reaction } from "@pinochle/protocol";
 import type { ClientStatus, GameClient, Seat } from "../game/client";
+import { playHandOver, playYourTurn, useKeepAwake, useSoundSetting } from "../game/device";
 import { bidText, biddingText, cardText, nameOf, teamMembers } from "../game/text";
 import { CardFace, SUIT_NAME, SUIT_SYMBOL } from "./CardFace";
 import { Hand } from "./Hand";
@@ -23,11 +25,19 @@ import { RulesDialog } from "./Rules";
 
 /** How long a finished trick stays on the table, if no one leads the next one sooner. */
 export const TRICK_CLEAR_DELAY = 5000;
+/** How long a reaction shows next to a player. */
+const REACTION_SHOW_TIME = 3000;
+/** The shortest time between your reactions (the server allows no more). */
+const REACTION_INTERVAL = 2000;
 
 interface Props {
   client: GameClient;
   onPlayAgain: () => void;
   onQuit: () => void;
+  /** "Quit" for a practice game, "Leave" online. */
+  quitLabel?: string;
+  /** Something to tell the player above the table, such as a lost connection. */
+  notice?: string | null;
   /** Milliseconds; TRICK_CLEAR_DELAY unless testing. */
   trickClearDelay?: number;
 }
@@ -64,7 +74,8 @@ export function Table(props: Props) {
   const [dialog, setDialog] = useState<null | "welcome" | "rules" | "meld" | "concede">(() => {
     const fresh = client.current();
     if (fresh.handNumber !== 1 || fresh.bids.length > 0 || fresh.phase !== "bidding") return null;
-    client.pause();
+    // Online, other people are playing: the game doesn't wait.
+    if (!client.online) client.pause();
     return "welcome";
   });
   const [rulesPausedIt, setRulesPausedIt] = useState(false);
@@ -79,6 +90,24 @@ export function Table(props: Props) {
     return client.subscribe(refresh);
   }, [client]);
 
+  // Reactions show next to the player who sent them for a few seconds.
+  const [reactions, setReactions] = useState<Record<number, { reaction: Reaction; id: number }>>({});
+  const [reacting, setReacting] = useState(false);
+  useEffect(() => {
+    let next = 0;
+    return client.onReaction?.((seat, reaction) => {
+      const id = ++next;
+      setReactions((shown) => ({ ...shown, [seat]: { reaction, id } }));
+      setTimeout(() => {
+        setReactions((shown) => {
+          if (shown[seat]?.id !== id) return shown;
+          const { [seat]: _gone, ...rest } = shown;
+          return rest;
+        });
+      }, REACTION_SHOW_TIME);
+    });
+  }, [client]);
+
   const now = useNow(status.turnEndsAt !== null || status.nextHandAt !== null);
   const { paused, showingTrick, showingBid } = status;
   const seats = client.seats;
@@ -91,6 +120,21 @@ export function Table(props: Props) {
   const isBidWinner = view.bidWinner === me;
 
   const send = (action: Action) => setError(client.send(action));
+
+  // The screen stays on while the game is going; phones would otherwise go dark between turns.
+  useKeepAwake(view.phase !== "gameOver");
+
+  // Online, sounds: a chime when it becomes your turn, and another when a hand is over.
+  const [soundSetting, setSound] = useSoundSetting();
+  const sound = client.online && soundSetting;
+  const yourTurnNow = (myTurn || (view.phase === "meld" && !view.meldDeclared[me])) && !paused && !status.showingMeld;
+  const handOverNow = !showingTrick && (view.phase === "handOver" || view.phase === "gameOver");
+  const before = useRef({ yourTurnNow, handOverNow });
+  useEffect(() => {
+    if (sound && yourTurnNow && !before.current.yourTurnNow) playYourTurn();
+    if (sound && handOverNow && !before.current.handOverNow) playHandOver();
+    before.current = { yourTurnNow, handOverNow };
+  }, [sound, yourTurnNow, handOverNow]);
 
   // A finished trick is cleared from the table after a while, so when it's your lead after
   // winning it, the empty table shows it's time to play.
@@ -152,7 +196,17 @@ export function Table(props: Props) {
 
   const others = Array.from({ length: view.playerCount - 1 }, (_, i) => (me + 1 + i) % view.playerCount);
   const box = (seat: number) => (
-    <PlayerBox key={seat} seat={seat} me={me} seats={seats} view={view} status={status} now={now} highlighted={highlighted} />
+    <PlayerBox
+      key={seat}
+      seat={seat}
+      me={me}
+      seats={seats}
+      view={view}
+      status={status}
+      now={now}
+      highlighted={highlighted}
+      reaction={reactions[seat]?.reaction ?? null}
+    />
   );
   const myTeam = teamOf(me);
   // Meld is shown until the tricks start, and then only in the results.
@@ -176,8 +230,9 @@ export function Table(props: Props) {
             type="button"
             className="link"
             onClick={() => {
-              setRulesPausedIt(!paused);
-              if (!paused) client.pause();
+              const pauses = !client.online && !paused;
+              setRulesPausedIt(pauses);
+              if (pauses) client.pause();
               setDialog("rules");
             }}
           >
@@ -186,6 +241,17 @@ export function Table(props: Props) {
           {client.canPause && (
             <button type="button" className="link" onClick={() => client.pause()} disabled={paused}>
               Pause
+            </button>
+          )}
+          {client.online && (
+            <button
+              type="button"
+              className="link"
+              aria-label="React"
+              aria-expanded={reacting}
+              onClick={() => setReacting(!reacting)}
+            >
+              😊
             </button>
           )}
           <span className="menu">
@@ -215,8 +281,21 @@ export function Table(props: Props) {
                       Concede
                     </button>
                   )}
+                  {client.online && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="link"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        setSound(!soundSetting);
+                      }}
+                    >
+                      Sound: {soundSetting ? "on" : "off"}
+                    </button>
+                  )}
                   <button type="button" role="menuitem" className="link" onClick={onQuit}>
-                    Quit
+                    {props.quitLabel ?? "Quit"}
                   </button>
                 </span>
               </>
@@ -224,6 +303,19 @@ export function Table(props: Props) {
           </span>
         </span>
       </header>
+      {props.notice && (
+        <p className="notice" role="alert">
+          {props.notice}
+        </p>
+      )}
+      {reacting && (
+        <ReactionBar
+          onReact={(r) => {
+            client.react?.(r);
+            setReacting(false);
+          }}
+        />
+      )}
 
       {/* Play goes left, which is clockwise: from you to the left side, across the top, to the right. */}
       <section className="opponents" aria-label="Other players">
@@ -377,7 +469,11 @@ export function Table(props: Props) {
         <div className="overlay" role="dialog" aria-label="Concede">
           <div className="panel result">
             <h2>Concede the game?</h2>
-            <p>Your team loses the game.</p>
+            <p>
+              {client.online && seats.filter((s, seat) => !s.computer && teamOf(seat) === myTeam).length > 1
+                ? "Your team loses the game once most of its people concede."
+                : "Your team loses the game."}
+            </p>
             <div className="buttons">
               <button
                 type="button"
@@ -400,12 +496,20 @@ export function Table(props: Props) {
         <div className="overlay" role="dialog" aria-label="Paused">
           <div className="panel result">
             <h2>Paused</h2>
-            <p className="hint">The computer players are waiting for you.</p>
-            <div className="buttons">
-              <button type="button" className="primary" onClick={() => client.resume()} autoFocus>
-                Resume
-              </button>
-            </div>
+            <p className="hint">
+              {client.canPause
+                ? client.online
+                  ? "Everyone's clocks have stopped."
+                  : "The computer players are waiting for you."
+                : "The player who created the game has paused it."}
+            </p>
+            {client.canPause && (
+              <div className="buttons">
+                <button type="button" className="primary" onClick={() => client.resume()} autoFocus>
+                  Resume
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -434,8 +538,10 @@ function PlayerBox(props: {
   status: ClientStatus;
   now: number;
   highlighted: number | null;
+  reaction: Reaction | null;
 }) {
   const { seat, seats, view, status } = props;
+  const away = status.away.includes(seat);
   const isTurn = props.highlighted === seat;
   const info = seats[seat];
   const ourTeam = teamOf(seat) === teamOf(props.me);
@@ -446,6 +552,7 @@ function PlayerBox(props: {
     ourTeam ? "us" : "them",
     isTurn || declaring ? "turn" : "",
     (isTurn || declaring) && seat === props.me ? "my-turn" : "",
+    away ? "away" : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -468,6 +575,7 @@ function PlayerBox(props: {
             D
           </span>
         )}
+        {away && <span className="badge away-badge">away</span>}
         {clock !== null && (
           <span className={clock <= 10 ? "clock low" : "clock"} aria-label={`${clock} seconds left`}>
             {Math.floor(clock / 60)}:{String(clock % 60).padStart(2, "0")}
@@ -492,17 +600,45 @@ function PlayerBox(props: {
       {status.playedFor.includes(seat) && (
         <div className="played-for">🤖 Played for {seat === props.me ? "you" : "them"}: time ran out</div>
       )}
+      {props.reaction && (
+        <span className="reaction" role="img" aria-label={`${info?.name} reacted ${props.reaction}`}>
+          {REACTIONS[props.reaction]}
+        </span>
+      )}
     </div>
   );
 }
 
-/** What a player's box says under the name, if anything: their bidding, meld, or trump buried. */
+/** The emoji you can react with. */
+function ReactionBar({ onReact }: { onReact: (reaction: Reaction) => void }) {
+  const [waiting, setWaiting] = useState(false);
+  return (
+    <div className="reactions" role="group" aria-label="Reactions">
+      {REACTION_NAMES.map((name) => (
+        <button
+          key={name}
+          type="button"
+          className="reaction-button"
+          disabled={waiting}
+          aria-label={`React ${name}`}
+          onClick={() => {
+            onReact(name);
+            setWaiting(true);
+            setTimeout(() => setWaiting(false), REACTION_INTERVAL);
+          }}
+        >
+          {REACTIONS[name]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** What a player's box says under the name, if anything: their bidding or meld. */
 function secondLine(view: PlayerView, seat: number): string {
   if (view.phase === "bidding" || view.bidWinner === null) return biddingText(view, seat);
   if (view.phase === "meld") return view.meldDeclared[seat] ? "Declared" : "Declaring…";
   if (view.phase === "burying") return view.meldPoints ? `Meld ${view.meldPoints[seat]}` : "";
-  // During the tricks, the bid winner's box keeps what they told the table when burying.
-  if (seat === view.bidWinner && view.buriedTrump !== null) return `Buried ${view.buriedTrump} trump`;
   return "";
 }
 
@@ -602,8 +738,11 @@ function statusText(view: PlayerView, seats: readonly Seat[], me: number, showin
         const won = last.winner === me ? "You won the trick." : `${name(last.winner!)} won the trick.`;
         return turn === me ? `${won} Your lead.` : won;
       }
-      if (turn === me) return trick?.plays.length ? "Your turn: play a card." : "Your lead: play any card.";
-      return trick?.plays.length ? `${name(turn!)} is playing…` : `${name(turn!)} is leading…`;
+      // During the first trick, the status keeps what the bid winner told the table when burying.
+      const told =
+        view.tricks.length === 0 && view.buriedTrump !== null && view.bidWinner !== me ? `${bidder} buried ${view.buriedTrump} trump. ` : "";
+      if (turn === me) return told + (trick?.plays.length ? "Your turn: play a card." : "Your lead: play any card.");
+      return told + (trick?.plays.length ? `${name(turn!)} is playing…` : `${name(turn!)} is leading…`);
     }
     case "handOver":
     case "gameOver": {

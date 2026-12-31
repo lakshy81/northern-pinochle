@@ -1,0 +1,11 @@
+{
+  "name": "@pinochle/protocol",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@pinochle/bots": "0.1.0",
+    "@pinochle/engine": "0.1.0"
+  }
+}
