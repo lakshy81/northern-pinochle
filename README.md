@@ -22,7 +22,9 @@ The full rules are in [RULES.md](RULES.md).
 
 ## Playing it
 
-With Node.js installed (the version in `.node-version`), in this folder: `npm install` once, then `npm run dev:wifi`. Open the address it prints (like http://192.168.1.180:5174) on phones and computers on the same Wi-Fi: Create a game, share the code or link, and choose the teams; or play a practice game against computer players. `npm run dev` does the same for this computer only. See [DESIGN.md](DESIGN.md).
+Play at **https://northern-pinochle.onrender.com**, on a phone or computer: Create a game, share the code or link, and choose the teams; or play a practice game against computer players. On a phone, the start screen shows how to put it on the home screen. After no one has played for a while, the first visit takes about a minute while the server wakes up.
+
+To run it on a Mac for the Wi-Fi instead: with Node.js installed (the version in `.node-version`), in this folder: `npm install` once, then `npm run dev:wifi`. Open the address it prints (like http://192.168.1.180:5174) on phones and computers on the same Wi-Fi. `npm run dev` does the same for this computer only. See [DESIGN.md](DESIGN.md).
 
 ## Documents
 
