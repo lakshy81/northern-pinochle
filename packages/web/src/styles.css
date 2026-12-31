@@ -1580,3 +1580,41 @@ input:focus-visible {
 .meld-show > .primary {
   margin-top: 20px;
 }
+
+/* The room before an online game: the two teams side by side, or one above the other on a phone. */
+.room-teams {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 4px 18px;
+}
+
+.room-team h3 {
+  margin: 4px 0 2px;
+  font-size: 1rem;
+}
+
+.seats li.empty .seat-name {
+  font-weight: 400;
+}
+
+.seat-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.seat-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The reaction buttons open under the bar during an online game. */
+.table > .reactions {
+  padding: 4px 8px;
+}
+
+.table > .notice {
+  margin: 4px 8px;
+}

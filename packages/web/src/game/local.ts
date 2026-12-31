@@ -25,6 +25,7 @@ export interface LocalGameOptions {
 
 export class LocalGame implements GameClient {
   readonly seats: Seat[];
+  readonly online = false;
   readonly mySeat = 0;
   readonly canPause = true;
   readonly canPlayAgain = true;

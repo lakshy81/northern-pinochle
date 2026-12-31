@@ -65,7 +65,7 @@ async function step(page: Page, options: { bid: boolean; nextHand?: boolean }): 
     return true;
   }
   const playable = page.getByLabel("Your cards").locator("button.card:not(.disabled)");
-  if ((await page.getByRole("status").textContent())?.startsWith("Your") && (await playable.count()) > 0) {
+  if (/Your (turn|lead)/.test((await page.getByRole("status").textContent()) ?? "") && (await playable.count()) > 0) {
     await tap(playable.first());
     return true;
   }
@@ -201,13 +201,17 @@ test("the meld window says what the bid winner's team needs in tricks", async ({
   );
 });
 
-test("once the tricks start, the reminders are gone, but the bid winner's box says how many trump were buried", async ({ page }) => {
+test("once the tricks start, the reminders are gone, and the first trick's status says how many trump were buried", async ({ page }) => {
   await start(page, 4, "Proposed", 2);
-  for (let i = 0; i < 3000 && !(await page.getByRole("status").textContent())?.match(/play a card|lead/); i++) await step(page, { bid: false });
+  // Stops as soon as the first trick's status says it, before the helper plays your first card.
+  for (let i = 0; i < 3000 && !(await page.getByRole("status").textContent())?.match(/buried \d trump/); i++) await step(page, { bid: false });
   await expect(page.locator(".events")).toHaveCount(0);
   await expect(page.locator(".player", { hasText: "Your team" })).toHaveCount(0);
   await expect(page.locator(".badge.gold")).toHaveCount(1);
-  await expect(page.locator(".player", { has: page.locator(".badge.gold") })).toContainText(/Buried \d trump/);
+  await expect(page.locator(".player", { has: page.locator(".badge.gold") })).not.toContainText("Buried");
+  // With this seed a computer player wins the bid, so you are told what it buried.
+  await expect(page.getByLabel("You").locator(".badge.gold")).toHaveCount(0);
+  await expect(page.getByRole("status")).toContainText(/buried \d trump\./);
 });
 
 test("while burying, the Meld button shows everyone's meld cards again", async ({ page }) => {

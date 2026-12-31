@@ -1,6 +1,6 @@
 # Northern Pinochle: design
 
-How the Northern Pinochle web game is built, and how the rest of it will be. The game itself is described in [RULES.md](RULES.md). Phase 1 is built: the rules engine (`packages/engine`), the Standard computer players (`packages/bots`), the game timing (`packages/table`) and a practice game in the browser (`packages/web`). The rest is the plan (see Phases), and this document will be rewritten to describe the program as it is once it exists.
+How the Northern Pinochle web game is built, and how the rest of it will be. The game itself is described in [RULES.md](RULES.md). Phases 1, 2 and 4 are built: the rules engine (`packages/engine`), the Standard and Strong computer players (`packages/bots`), the game timing (`packages/table`), the practice game in the browser (`packages/web`), and online play on the Wi-Fi (`packages/protocol`, `packages/server`, and the room in `packages/web`). Hosting and installing to the home screen (phase 3) are still the plan (see Phases), and this document will be rewritten to describe the program as it is once it exists.
 
 Besides the game itself (teams, a long auction, the blind, calling, meld and burying, and hands of up to 20 cards), the finished program needs rooms with codes and links, coming back after a dropped connection, computer players in any seat, the turn clock and pause, reactions, limits per address, hosting, and installing to the home screen.
 
@@ -24,9 +24,9 @@ Besides the game itself (teams, a long auction, the blind, calling, meld and bur
 | `packages/engine` | The rules: the cards, the auction, blind, trump, calling, meld, burying, tricks and scoring, with seeded shuffling |
 | `packages/bots` | The computer players, each seeing only what its seat may see |
 | `packages/table` | Game timing: computer players' moves, showing each bid and finished trick, waiting while everyone looks at the meld, bidding for a person up to a limit, the turn clock, pause, readiness for the next hand |
-| `packages/protocol` | The messages between the browser and the server, and their checks (phase 2) |
-| `packages/server` | Rooms, seat keys, coming back, limits per address, check-ins, health check, serving the app (phase 2) |
-| `packages/web` | The screens: Home and the table for up to 8 players; with phase 2, the room and the connection to the server |
+| `packages/protocol` | The messages between the browser and the server, and their checks |
+| `packages/server` | Rooms, seat keys, coming back, limits per address, check-ins, health check, serving the app |
+| `packages/web` | The screens: Home, the room, and the table for up to 8 players; the connection to the server |
 
 The tools: TypeScript, npm workspaces, Vitest, React and Vite, Playwright, Node.js.
 
@@ -103,10 +103,14 @@ A view never includes other players' cards, the blind before it's turned up, or 
 ## Online play
 
 Rooms with a 4-character code and a link; a seat key for coming back; a WebSocket connection, with check-ins and reconnecting; reactions; games kept in memory; fair-play checks and limits per address. And:
-- **Starting.** The host can start with 4, 6 or 8 seats, filling empty ones with computer players.
-- **Teams.** Before the start, the room shows the two teams. The host can swap two seats, to choose who plays with whom.
+- **Seats.** The host chooses 4, 6 or 8 seats. People take the first empty seat as they join; the host can add computer players, and empty seats get computer players when the game starts. Two people with the same name are told apart by a number (Lee, Lee 2).
+- **Teams.** Before the start, the room shows the two teams (seats 1, 3, 5, 7 against 2, 4, 6, 8). The host can swap any two seats, empty ones too, with Move and Here, to choose who plays with whom.
+- **The host.** Only the host chooses the settings, starts, pauses and starts a new game. If the host leaves, the role passes to another person.
+- **Leaving.** Before the start, leaving gives up the seat. During the game, a person who leaves or loses their connection is shown as away; once a turn of theirs has run out, a computer player moves for them at once, until they come back (with the link, or by reloading the page: the device keeps the seat's key).
+- **Online only.** Rules and the start window don't pause an online game; reactions open from 😊; a chime sounds when it's your turn and when a hand ends (Sound under ⋯); the screen stays on during the game where the browser allows it (on https).
 - **Settings.** Before the start, the host chooses the meld setting (Proposed or By hand) and the computer players' level.
 - **Turn clock.** A minute for a bid or a card, and two minutes for each of the bid winner's decisions (trump, calling, burying) and for declaring meld, which everyone does at once. When the time runs out, a computer player moves for them; for meld, that means declaring the best meld.
+- **Computer players** wait half a second before each move, and each bid is shown for half a second, so it's clear who did what; a finished trick stays on the table for 2 seconds.
 - **Between hands.** Players mark themselves ready, and the next hand starts when everyone is, or after 45 seconds, since there is a lot to read at the end of a hand.
 
 ## Screens
@@ -116,9 +120,9 @@ Rooms with a 4-character code and a link; a seat key for coming back; a WebSocke
 3. **Table:**
    - your hand along the bottom, sorted by suit. On a phone, 20 cards make two overlapping rows, so every card's corner stays readable;
    - the other players around you, coloured by team, each with their bid or pass;
-   - during the bidding: the current bid and its bidder in the middle, and each bid as it is made ("(4) Cleo raises the bid by 1 to 102"), shown for 2 seconds before the next turn; the bids you may make (up to 10 more), Raise and Pass, and Pass; and "Bid for me up to N", which bids for you (by the least raise over the other team) until the next raise would pass N or your team has the bid, then hands back to you. While no person has a decision to make in the bidding, the waits are short;
+   - during the bidding: the current bid and its bidder in the middle, and each bid as it is made ("(4) Cleo raises the bid by 1 to 102"), shown for half a second before the next turn; the bids you may make (up to 10 more), Raise and Pass, and Pass; and "Bid for me up to N", which bids for you (by the least raise over the other team) until the next raise would pass N or your team has the bid, then hands back to you. While no person has a decision to make in the bidding, the waits are short;
    - the blind, face up, after the bidding;
-   - for the bid winner: choosing trump, then calling (the combinations a call would complete, with the card to call), and after the meld, burying (tap 4 cards outside your meld and calls; the game tells the table how many are trump, and the bid winner's box says so during the tricks);
+   - for the bid winner: choosing trump, then calling (the combinations a call would complete, with the card to call), and after the meld, burying (tap 4 cards outside your meld and calls; the game tells the table how many are trump, and the status line over the cards says so during the first trick);
    - declaring meld: your combinations as a list, each with its cards and points, and the total. With Proposed, the list starts with the game's proposal; × takes a combination out, and Add lets you tap cards to make one, which the game names if the cards make a combination. With By hand, the list starts empty. Declare sends it;
    - the meld: once everyone has declared, a window shows each player's meld cards (the bid winner's with the cards shown for a call) and points by team, and what the bid winner's team needs in tricks; the game waits until every person has closed it. While the bid winner buries, the Meld button shows it again. Meld isn't shown on the table during the tricks, only in the end-of-hand results;
    - names carry the seat number and a dot in the team's colour ("(4) Cleo"), and the game starts with a window saying which seat you're in and who is on each team;
@@ -139,9 +143,9 @@ It shares a Render account with another service. Render's free plan gives 750 ho
 ## Phases
 
 1. **The rules engine and meld, with tests.** Then the Standard computer players, and a practice game in the browser against them, to try the rules early.
-2. **Online on the Wi-Fi.** The server and rooms, with teams.
+2. **Online on the Wi-Fi.** The server and rooms, with teams. Built.
 3. **Online anywhere, and polish.** Hosting, the phone layouts for 8 players, sounds, installing to the home screen.
-4. **Strong computer players.** Measured against Standard. This can come before phase 3 if the practice game is played a lot.
+4. **Strong computer players.** Measured against Standard. Built, before phase 3.
 
 An app-store version may follow later.
 
@@ -149,9 +153,10 @@ An app-store version may follow later.
 
 Node.js is needed, the version in `.node-version`. In the repository folder:
 - `npm install` once, to fetch the tools;
-- `npm run dev` to play a practice game in the browser, at http://localhost:5174 (`npm run dev:wifi` to also open it from a phone on the same Wi-Fi). Adding `?seed=123` to the address deals the same game again, and `?fast` makes the computer players move at once;
+- `npm run dev` to run the game server with live reloading, at http://localhost:5174, for practice games and online games on this computer; `npm run dev:wifi` to also let phones on the same Wi-Fi join (it prints the address to open, like http://192.168.1.180:5174). For a practice game, adding `?seed=123` to the address deals the same game again, and `?fast` makes the computer players move at once;
+- `npm start` to build the app and run the server for the Wi-Fi without live reloading, at port 3000;
 - `npm run check` to check the types and run the tests (a few seconds);
-- `npm run test:e2e` to play through practice hands in a browser, on computer and phone sizes (`npx playwright install chromium` once first); `npm run check:all` runs everything;
+- `npm run test:e2e` to play through practice hands and online games in browsers, on computer and phone sizes, with their own quick server on port 3100 (`npx playwright install chromium` once first); `npm run check:all` runs everything (the server's tests serve the built app, so `npm run build` once first);
 - `npm run measure -w @pinochle/bots` to measure the computer players in simulated games (see COMPUTER-PLAYERS.md).
 
 ## Testing
@@ -159,6 +164,6 @@ Node.js is needed, the version in `.node-version`. In the repository folder:
 - unit tests for the engine, with the meld tests above, and for every phase of a hand: bidding (raises of 1 to 10, raise and pass, everyone passing), the blind, trump, calling (only for a combination missing just the called cards, a second call for the same or another combination, who is asked, the second call with 8 players, running out of teammates), declaring meld at the same time, burying (only cards outside the meld and the calls, even a call no one answered; the number of trump told), legal cards, who wins a trick with identical cards, scoring (the last-trick bonus of 2, 3 or 4, bids made and set, a team that takes no trick, both teams reaching the winning score), conceding, and the deal passing to the left;
 - thousands of simulated games between computer players, for 4, 6 and 8 players, checking that every move is legal, every card is dealt once and scores add up;
 - views never contain hidden cards;
-- tests of the timing, the messages and the server;
+- tests of the timing, the messages, the rooms (seats, teams and swaps, the host's role, leaving and coming back, a whole game with turns running out) and the server over real connections;
 - end-to-end tests in the browser, on computer and phone sizes, through whole practice and online games.
 

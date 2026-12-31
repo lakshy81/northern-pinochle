@@ -1,8 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
-// End-to-end tests: a browser plays through practice games, on a computer-sized and a phone-sized
-// screen. They use their own development server on port 3100, so they don't disturb one on the
-// usual port.
+// End-to-end tests: browsers play through games, on a computer-sized and a phone-sized screen.
+// They use their own server on port 3100, with quick online games (PINOCHLE_FAST), so they don't
+// disturb a game running on the usual port.
 export default defineConfig({
   testDir: "packages/web/e2e",
   timeout: 300_000,
@@ -12,7 +12,7 @@ export default defineConfig({
     { name: "phone", use: { ...devices["Desktop Chrome"], viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
   ],
   webServer: {
-    command: "npm run dev -w @pinochle/web -- --port 3100 --strictPort --bypass-lock",
+    command: "PINOCHLE_FAST=1 PINOCHLE_SEED=11 npx tsx packages/server/src/main.ts --dev --port 3100 --no-limits",
     url: "http://localhost:3100",
     reuseExistingServer: false,
   },

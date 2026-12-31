@@ -79,9 +79,9 @@ export interface TableStatus {
 /** Names for computer players, in the order seats are filled. */
 export const COMPUTER_NAMES = ["Ada", "Bo", "Cleo", "Dev", "Ezra", "Fay", "Gus"];
 
-export const DEFAULT_MOVE_DELAY = 2000;
+export const DEFAULT_MOVE_DELAY = 500;
 export const DEFAULT_TRICK_DELAY = 2000;
-export const DEFAULT_BID_DELAY = 2000;
+export const DEFAULT_BID_DELAY = 500;
 /** The waits while no person has a decision to make in the bidding, so it moves along. */
 export const FAST_MOVE_DELAY = 300;
 export const FAST_BID_DELAY = 500;
