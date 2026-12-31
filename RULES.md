@@ -9,6 +9,8 @@ Each hand has two phases:
 
 The game is played over several hands, until a team reaches 1000 points or concedes.
 
+Pinochle is a popular card game. Northern Pinochle is Pinochle as the Jarecki family plays it.
+
 ## Cards
 
 **Rank**, highest first, in every suit: **A, 10, K, Q, J, 9**. 8s and below are never used, and 9s are used only with 6 or 8 players.
@@ -57,9 +59,9 @@ The bid winner names the trump suit. There is always a trump suit; "no trump" ca
 
 The bid winner may then **call** for cards from teammates: at most one card with 4 or 6 players, at most two with 8.
 
-1. The bid winner shows the whole table the meld combination they are trying to complete, by showing the cards toward it that they already hold, and names the card they need. The called card may be another copy of a card the bid winner already holds, for example to complete a double run, and a second call may ask for another copy of the first called card.
+1. The bid winner shows the whole table the meld combination they are trying to complete, by showing all its other cards from their hand, and names the card they need. The called card may be another copy of a card the bid winner already holds, for example to complete a double run.
 2. The teammate to the bid winner's right is asked first. If they don't hold the card, the next teammate to the right is asked, and so on, until a teammate produces it or no teammates are left to ask. A teammate who holds the called card must produce it.
-3. With 8 players, a second card may be called, toward the same combination or another one. Asking starts with the teammate to the right of the one who produced the first card and goes on to the right. Teammates already passed over aren't asked again, so if no teammates are left to ask, the second card can't be called.
+3. With 8 players, a second card may be called. If the first combination was missing two cards, the second call is for its other missing card, and can't switch to another combination; the second card may be another copy of the first. If the first combination was missing one card, the second call may complete another combination, shown in the same way. Asking starts with the teammate to the right of the one who produced the first card and goes on to the right. Teammates already passed over aren't asked again, so if no teammates are left to ask, the second card can't be called.
 
 A called card stays in the hand of the player it was dealt to, who plays it in the tricks as usual. It counts in the bid winner's meld, and can't be used in its owner's own meld.
 
@@ -92,7 +94,7 @@ Every player then lays out their meld for the whole table to see. These are the 
 | Triple kings around | Three K of each suit | 120 | Its cards can't be in another around |
 | Triple queens around | Three Q of each suit | 90 | Its cards can't be in another around |
 | Triple jacks around | Three J of each suit | 60 | Its cards can't be in another around |
-| Roundhouse | A, K and Q of each suit | 25 | Its cards can't be in an around, and its K and Q can't make marriages |
+| Roundhouse | A, K and Q of each suit | 25 | Its cards can't be in an around, and its K and Q can't make marriages; they can be in a run |
 | Trump 9 | The 9 of trump (6 or 8 players) | 1 | |
 
 Each card counts in only one run, double run or triple run. More copies than the table lists score as the biggest combination plus the rest: four runs of trump, for example, are a triple run and a run, and five marriages of trump are a quadruple marriage and a marriage.
@@ -103,7 +105,7 @@ The bid winner must keep at least 4 cards out of their meld, to bury.
 
 ### Burying
 
-After the meld, the bid winner buries 4 cards that aren't in their meld. The buried cards go to their team's trick winnings and count for points at the end of the hand.
+After the meld, the bid winner buries 4 cards that aren't in their meld, face down, and tells the table how many of them are trump. The buried cards go to their team's trick winnings and count for points at the end of the hand, when they are turned face up for everyone to see.
 
 Each team's meld is added up. It counts only if the team takes at least one trick in the hand.
 
@@ -120,6 +122,8 @@ A trick is won by the highest trump in it or, if there is none, by the highest c
 ## Scoring
 
 Each **A, 10 and K** a team takes in tricks or buries is worth 1 point. Q, J and 9 are worth nothing.
+
+The team that takes the **last trick** scores a bonus: 2 points with 4 players, 3 with 6 or 8.
 
 A team's points for the hand are its meld, its buried cards and its tricks added together.
 
