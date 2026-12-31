@@ -1,4 +1,5 @@
 import { type FormEvent, useState } from "react";
+import { LEVELS, type Level } from "@pinochle/bots";
 import { PLAYER_COUNTS } from "@pinochle/engine";
 import type { MeldSetting } from "../game/client";
 import { HowToPlay } from "./Rules";
@@ -6,12 +7,15 @@ import { HowToPlay } from "./Rules";
 const NAME_KEY = "pinochle.name";
 const PLAYERS_KEY = "pinochle.players";
 const MELD_KEY = "pinochle.meld";
+const LEVEL_KEY = "pinochle.level";
 export const NAME_MAX_LENGTH = 20;
 
 export interface GameSetup {
   name: string;
   players: number;
   meld: MeldSetting;
+  /** How well the computer players play. */
+  level: Level;
 }
 
 function remembered(key: string): string | null {
@@ -35,6 +39,12 @@ const MELD_HINTS: Record<MeldSetting, string> = {
   byHand: "You find your meld yourself, as at a real table.",
 };
 
+const LEVEL_NAMES: Record<Level, string> = { standard: "Standard", strong: "Strong" };
+const LEVEL_HINTS: Record<Level, string> = {
+  standard: "The computer players play by rules of thumb.",
+  strong: "The computer players count cards and play the tricks more cleverly.",
+};
+
 export function Home({ onPractice }: { onPractice: (setup: GameSetup) => void }) {
   const [name, setName] = useState(() => remembered(NAME_KEY) ?? "");
   const [players, setPlayers] = useState(() => {
@@ -42,6 +52,7 @@ export function Home({ onPractice }: { onPractice: (setup: GameSetup) => void })
     return (PLAYER_COUNTS as readonly number[]).includes(saved) ? saved : 4;
   });
   const [meld, setMeld] = useState<MeldSetting>(() => (remembered(MELD_KEY) === "byHand" ? "byHand" : "proposed"));
+  const [level, setLevel] = useState<Level>(() => (remembered(LEVEL_KEY) === "strong" ? "strong" : "standard"));
   const trimmed = name.trim();
 
   function start(event: FormEvent) {
@@ -50,7 +61,8 @@ export function Home({ onPractice }: { onPractice: (setup: GameSetup) => void })
     remember(NAME_KEY, trimmed);
     remember(PLAYERS_KEY, String(players));
     remember(MELD_KEY, meld);
-    onPractice({ name: trimmed, players, meld });
+    remember(LEVEL_KEY, level);
+    onPractice({ name: trimmed, players, meld, level });
   }
 
   return (
@@ -104,6 +116,23 @@ export function Home({ onPractice }: { onPractice: (setup: GameSetup) => void })
             ))}
           </div>
           <p className="hint">{MELD_HINTS[meld]}</p>
+        </fieldset>
+        <fieldset>
+          <legend>Computer players</legend>
+          <div className="choices">
+            {LEVELS.map((option) => (
+              <button
+                key={option}
+                type="button"
+                className={option === level ? "choice level selected" : "choice level"}
+                aria-pressed={option === level}
+                onClick={() => setLevel(option)}
+              >
+                {LEVEL_NAMES[option]}
+              </button>
+            ))}
+          </div>
+          <p className="hint">{LEVEL_HINTS[level]}</p>
         </fieldset>
         <button type="submit" className="primary wide" disabled={!trimmed}>
           Start practice

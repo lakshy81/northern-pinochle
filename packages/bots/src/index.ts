@@ -27,8 +27,11 @@ import {
   teamOf,
   trickWinner,
 } from "@pinochle/engine";
+import { chooseBuryStrong, choosePlayStrong } from "./strong";
 
-export const LEVELS = ["standard"] as const;
+export { STRONG, STRONG_COUNTS, knowledge } from "./strong";
+
+export const LEVELS = ["standard", "strong"] as const;
 export type Level = (typeof LEVELS)[number];
 
 /** Numbers the bidding depends on, measured in simulated games (see scripts/measure.ts). */
@@ -76,7 +79,7 @@ const DOUBLE_PINOCHLE_LOSS = 26;
 const PINOCHLE_KINDS = ["Q-spades", "J-diamonds"];
 
 /** Chooses a move for the seat whose view this is. */
-export function chooseAction(view: PlayerView, _level: Level = "standard"): Action {
+export function chooseAction(view: PlayerView, level: Level = "standard"): Action {
   const actions = view.legalActions;
   const first = actions[0];
   if (!first) throw new Error("No move to make");
@@ -90,9 +93,9 @@ export function chooseAction(view: PlayerView, _level: Level = "standard"): Acti
     case "meld":
       return first; // the proposed meld, which is the best
     case "burying":
-      return { type: "bury", cards: chooseBury(view) };
+      return { type: "bury", cards: level === "strong" ? chooseBuryStrong(view) : chooseBury(view) };
     case "playing":
-      return choosePlay(view);
+      return level === "strong" ? choosePlayStrong(view) : choosePlay(view);
     default:
       return first;
   }
