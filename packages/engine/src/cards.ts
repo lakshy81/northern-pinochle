@@ -22,11 +22,14 @@ export interface Card {
 }
 
 export const PLAYER_COUNTS = [4, 6, 8] as const;
-export const KITTY_SIZE = 4;
+export const BLIND_SIZE = 4;
 export const BURY_SIZE = 4;
 /** A raise adds 1 to 10 points to the current bid (or to the lowest bid, for the first bid). */
 export const MAX_RAISE = 10;
-export const WINNING_SCORE = 1000;
+/** The score that wins the game: 500 with 4 players, 1000 with 6 or 8. */
+export function winningScore(players: number): number {
+  return players === 4 ? 500 : 1000;
+}
 
 export function isValidPlayerCount(players: number): boolean {
   return (PLAYER_COUNTS as readonly number[]).includes(players);

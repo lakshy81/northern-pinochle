@@ -10,7 +10,7 @@ import {
   MAX_RAISE,
   type Suit,
   SUITS,
-  WINNING_SCORE,
+  winningScore,
   callsAllowed,
   cardId,
   cardKind,
@@ -106,7 +106,7 @@ export interface GameState {
   /** Each seat's cards, sorted for showing. Called cards stay in their owner's hand. */
   hands: Card[][];
   /** The 4 cards left over: hidden during the bidding, then shown and added to the bid winner's hand. */
-  kitty: Card[];
+  blind: Card[];
   /** The bidding, in order. */
   bids: BidEntry[];
   currentBid: number | null;
@@ -182,7 +182,7 @@ export function newGame(playerCount: number, options: NewGameOptions = {}): Game
     handNumber: 1,
     dealer,
     hands: [],
-    kitty: [],
+    blind: [],
     bids: [],
     currentBid: null,
     highBidder: null,
@@ -217,7 +217,7 @@ export function startNextHand(state: GameState): GameState {
   return deal({ ...state, handNumber: state.handNumber + 1, dealer: next(state.dealer, state.playerCount) });
 }
 
-/** Shuffles, deals, sets the kitty aside, and starts the bidding to the dealer's left. */
+/** Shuffles, deals, sets the blind aside, and starts the bidding to the dealer's left. */
 function deal(state: GameState): GameState {
   const players = state.playerCount;
   const size = handSize(players);
@@ -225,7 +225,7 @@ function deal(state: GameState): GameState {
   return {
     ...state,
     hands: Array.from({ length: players }, (_, seat) => sortCards(cards.slice(seat * size, (seat + 1) * size))),
-    kitty: cards.slice(players * size),
+    blind: cards.slice(players * size),
     bids: [],
     currentBid: null,
     highBidder: null,
@@ -290,10 +290,52 @@ function calledAway(state: GameState, seat: number): Set<string> {
   return new Set(state.calls.filter((c) => c.from === seat && c.card).map((c) => c.card as string));
 }
 
-/** The cards a seat may meld with, and which of them are its own (not called cards). */
+/**
+ * The cards of `hand` held for some calls: the rest of each combination called for, which the
+ * bidder showed the table. Of identical copies, the lowest numbered are taken.
+ */
+export function heldForCalls(hand: readonly Card[], calls: readonly Pick<Call, "combination" | "kind">[], trump: Suit): string[] {
+  // How many of each kind are held: the most any one called combination needs, less the cards
+  // called for it (which come from a teammate, if anyone has them).
+  const held = new Map<string, number>();
+  const byCombination = new Map<string, Pick<Call, "combination" | "kind">[]>();
+  for (const call of calls) {
+    const key = JSON.stringify(call.combination);
+    byCombination.set(key, [...(byCombination.get(key) ?? []), call]);
+  }
+  for (const group of byCombination.values()) {
+    const needed = new Map<string, number>();
+    for (const kind of combinationKinds(group[0]!.combination, trump) ?? []) needed.set(kind, (needed.get(kind) ?? 0) + 1);
+    for (const call of group) needed.set(call.kind, (needed.get(call.kind) ?? 0) - 1);
+    for (const [kind, count] of needed) held.set(kind, Math.max(held.get(kind) ?? 0, count));
+  }
+  const ids: string[] = [];
+  for (const card of sortCards(hand)) {
+    const left = held.get(cardKind(card)) ?? 0;
+    if (left <= 0) continue;
+    ids.push(cardId(card));
+    held.set(cardKind(card), left - 1);
+  }
+  return ids;
+}
+
+/**
+ * The bid winner's cards kept back by their calls, whether or not a teammate had the called card.
+ * They can be in the meld but can't be buried.
+ */
+export function callKeptCards(state: GameState): string[] {
+  if (state.bidWinner === null || !state.trump) return [];
+  return heldForCalls(state.hands[state.bidWinner] ?? [], state.calls, state.trump);
+}
+
+/**
+ * The cards a seat may meld with, and which of them are its own: not called cards and, for the bid
+ * winner, not cards kept back by a call. Only `own` cards outside the meld can be buried.
+ */
 export function meldCards(state: GameState, seat: number): { available: Card[]; own: string[] } {
   const away = calledAway(state, seat);
   const ownCards = (state.hands[seat] ?? []).filter((card) => !away.has(cardId(card)));
+  const kept = new Set(seat === state.bidWinner ? callKeptCards(state) : []);
   const called: Card[] = [];
   if (seat === state.bidWinner) {
     for (const call of state.calls) {
@@ -302,7 +344,7 @@ export function meldCards(state: GameState, seat: number): { available: Card[]; 
       if (card) called.push(card);
     }
   }
-  return { available: [...ownCards, ...called], own: ownCards.map(cardId) };
+  return { available: [...ownCards, ...called], own: ownCards.map(cardId).filter((id) => !kept.has(id)) };
 }
 
 /** The best meld for a seat, as the game proposes it. */
@@ -312,10 +354,10 @@ export function proposedMeld(state: GameState, seat: number): MeldUnit[] {
   return bestMeld(available, state.trump, { own, keepFree: seat === state.bidWinner ? BURY_SIZE : 0 });
 }
 
-/** The cards the bid winner may bury: their own cards outside their declared meld. */
+/** The cards the bid winner may bury: their own cards outside their declared meld and their calls. */
 export function buryableCards(state: GameState): Card[] {
   if (state.bidWinner === null) return [];
-  const used = new Set((state.melds[state.bidWinner] ?? []).flatMap((unit) => unit.cards));
+  const used = new Set([...(state.melds[state.bidWinner] ?? []).flatMap((unit) => unit.cards), ...callKeptCards(state)]);
   return (state.hands[state.bidWinner] ?? []).filter((card) => !used.has(cardId(card)));
 }
 
@@ -498,9 +540,9 @@ function bid(state: GameState, seat: number, amount: number | null, pass: boolea
   return { ok: true, state: { ...bidding, turn } };
 }
 
-/** The kitty is shown to everyone and joins the bid winner's hand; they name trump next. */
+/** The blind is shown to everyone and joins the bid winner's hand; they name trump next. */
 function winBid(state: GameState, seat: number, amount: number): GameState {
-  const hands = state.hands.map((hand, s) => (s === seat ? sortCards([...hand, ...state.kitty]) : hand));
+  const hands = state.hands.map((hand, s) => (s === seat ? sortCards([...hand, ...state.blind]) : hand));
   return { ...state, hands, bidWinner: seat, bid: amount, currentBid: amount, phase: "trump", turn: seat };
 }
 
@@ -546,7 +588,7 @@ function call(state: GameState, seat: number, action: { combination: Combination
   const calls = [...state.calls, { combination: action.combination, kind: action.kind, asked, from, card }];
 
   // A combination missing two cards gets its second call next, if anyone is left to ask.
-  const second = missing.length === 2 ? missing.find((kind, i) => i !== missing.indexOf(action.kind)) : undefined;
+  const second = missing.length === 2 ? missing.find((_, i) => i !== missing.indexOf(action.kind)) : undefined;
   const pendingCall = second ? { combination: action.combination, kind: second } : null;
   const called = { ...state, calls, askQueue, pendingCall };
   if (calls.length < callsAllowed(state.playerCount) && askQueue.length > 0) {
@@ -592,7 +634,7 @@ function bury(state: GameState, seat: number, ids: string[]): ApplyResult {
   const buried: Card[] = [];
   for (const id of ids) {
     const card = buryable.get(id);
-    if (!card) return { ok: false, error: "You can bury only your own cards outside your meld" };
+    if (!card) return { ok: false, error: "You can't bury cards of your meld or held for a call, or other players' cards" };
     buried.push(card);
   }
   const hands = state.hands.map((hand, s) => (s === seat ? hand.filter((card) => !ids.includes(cardId(card))) : hand));
@@ -663,12 +705,12 @@ export function handResult(state: GameState): HandResult {
   return { bidWinner, bid, trump: state.trump as Suit, buried: state.buried, teams };
 }
 
-/** Scores the hand, and ends the game if a team has reached 1000. */
+/** Scores the hand, and ends the game if a team has reached the winning score (500 or 1000). */
 function finishHand(state: GameState): GameState {
   const lastHand = handResult(state);
   const scores = state.scores.map((score, team) => score + (lastHand.teams[team]?.points ?? 0)) as [number, number];
-  const reached = ([0, 1] as const).filter((team) => scores[team] >= WINNING_SCORE);
-  // If both teams reach 1000 in the same hand, the bid winner's team wins.
+  const reached = ([0, 1] as const).filter((team) => scores[team] >= winningScore(state.playerCount));
+  // If both teams reach it in the same hand, the bid winner's team wins.
   const winner = reached.length === 2 ? teamOf(lastHand.bidWinner) : (reached[0] ?? null);
   return { ...state, scores, lastHand, winner, phase: winner === null ? "handOver" : "gameOver", turn: null };
 }

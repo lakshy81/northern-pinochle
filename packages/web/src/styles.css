@@ -1,0 +1,1582 @@
+/* Northern Pinochle: a clean, simple look. A green table, cards drawn in code, clear text. */
+
+:root {
+  --felt: #1d5e36;
+  --felt-dark: #154629;
+  --felt-light: #2a7446;
+  --ink: #f4f1e8;
+  --muted: #bcd3c2;
+  --gold: #f2c14e;
+  --black: #1b1b1b;
+  /* A four-colour deck: each suit has its own colour on the cards... */
+  --spades: #1b1b1b;
+  --hearts: #c8102e;
+  --diamonds: #1259c3;
+  --clubs: #17803d;
+  /* ...and a lighter one for text on the green table. */
+  --spades-light: #f4f1e8;
+  --hearts-light: #ff9a9a;
+  --diamonds-light: #9cc4ff;
+  --clubs-light: #9be8b0;
+  --card-w: 56px;
+  --card-h: 80px;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--ink);
+  background: var(--felt-dark);
+  -webkit-text-size-adjust: 100%;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: radial-gradient(ellipse at center, var(--felt-light), var(--felt) 55%, var(--felt-dark));
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+
+/* Lines break evenly, rather than leaving one word alone on the last line. */
+h1,
+h2,
+h3,
+.tagline,
+.status,
+.hint {
+  text-wrap: balance;
+}
+
+li,
+p {
+  text-wrap: pretty;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.bar .suit-spades { color: var(--spades-light); }
+.bar .suit-hearts { color: var(--hearts-light); }
+.bar .suit-diamonds { color: var(--diamonds-light); }
+.bar .suit-clubs { color: var(--clubs-light); }
+
+/* Shared pieces */
+
+.panel {
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  padding: 16px;
+}
+
+.primary {
+  background: var(--gold);
+  color: #2b2100;
+  border: none;
+  border-radius: 10px;
+  padding: 12px 20px;
+  font-weight: 700;
+}
+
+.primary:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.buttons {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.buttons button:not(.primary),
+.link {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 10px;
+  padding: 10px 16px;
+}
+
+.link {
+  padding: 4px 10px;
+  font-size: 0.85rem;
+}
+
+.choices,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+
+.choice {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--black);
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+
+.choice.selected {
+  background: var(--gold);
+  border-color: var(--gold);
+}
+
+.choice.suit {
+  font-size: 1.8rem;
+  min-width: 60px;
+}
+
+/* Standard and Strong: words, so wider. */
+.choice.level {
+  min-width: 110px;
+  padding: 0 14px;
+  font-size: 1rem;
+}
+
+.card.suit-spades,
+.choice.suit-spades { color: var(--spades); }
+.card.suit-hearts,
+.choice.suit-hearts { color: var(--hearts); }
+.card.suit-diamonds,
+.choice.suit-diamonds { color: var(--diamonds); }
+.card.suit-clubs,
+.choice.suit-clubs { color: var(--clubs); }
+
+/* Home */
+
+.home {
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 32px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.home h1 {
+  font-size: 3rem;
+  margin: 0;
+  text-align: center;
+  letter-spacing: 0.04em;
+}
+
+.tagline {
+  text-align: center;
+  color: var(--muted);
+  margin: 0;
+}
+
+.home form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.home label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.home input {
+  font: inherit;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: none;
+}
+
+.home fieldset {
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+
+.home legend {
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.hint {
+  color: var(--muted);
+  margin: 8px 0 0;
+  text-align: center;
+  font-size: 0.9rem;
+}
+
+.how-to summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+
+
+
+/* Cards */
+
+.card {
+  position: relative;
+  display: inline-block;
+  width: var(--card-w);
+  height: var(--card-h);
+  flex: none;
+  padding: 0;
+  border-radius: 7px;
+  border: 1px solid #c9c4b5;
+  background: #fffdf7;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
+  color: var(--black);
+  text-align: left;
+}
+
+/* The corner is what shows when cards overlap, so it is large. */
+.card .corner {
+  position: absolute;
+  top: 3px;
+  left: 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-weight: 800;
+  line-height: 1;
+}
+
+/* A classic card typeface for the rank: crisp, upright and easy to read small. */
+.card .rank {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  -webkit-font-smoothing: antialiased;
+}
+
+.card .suit {
+  font-size: 1.05rem;
+}
+
+.card .pip {
+  position: absolute;
+  right: 6px;
+  bottom: 2px;
+  font-size: 1.9rem;
+  line-height: 1;
+}
+
+/* Cards you can't play are greyed, keeping their letters sharp. */
+.card.disabled {
+  background: #b8b5ac;
+  border-color: #9c998f;
+}
+
+.card.disabled .corner,
+.card.disabled .pip {
+  opacity: 0.6;
+}
+
+/* Trumps have a gold border, in the hand and on the table. */
+.card.trump {
+  border-color: var(--gold);
+  box-shadow:
+    inset 0 0 0 3px var(--gold),
+    0 2px 4px rgba(0, 0, 0, 0.35);
+}
+
+/* The winning card of a trick is lifted. */
+.card.raised {
+  transform: translateY(-10px);
+  box-shadow: 0 8px 14px rgba(0, 0, 0, 0.45);
+}
+
+.card.trump.raised {
+  box-shadow:
+    inset 0 0 0 3px var(--gold),
+    0 8px 14px rgba(0, 0, 0, 0.45);
+}
+
+.card .pip.picture {
+  font-size: 2.2rem;
+  bottom: 3px;
+  right: 4px;
+  font-variant-emoji: text;
+}
+
+.card.playable {
+  transition: transform 0.12s;
+}
+
+.card.playable:hover,
+.card.playable:focus-visible {
+  transform: translateY(-8px);
+}
+
+/* The table */
+
+.table {
+  max-width: 900px;
+  margin: 0 auto;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  /* Clear of the iPhone's notch and home bar, also when the phone is turned sideways. */
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom))
+    max(8px, env(safe-area-inset-left));
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.bar strong {
+  color: var(--ink);
+}
+
+.bar > span {
+  white-space: nowrap;
+}
+
+.bar .trump {
+  font-size: 1.05rem;
+}
+
+/* On narrow phones the trump card by the trick shows the trump suit, so the bar leaves it out. */
+@media (max-width: 479px) {
+  .bar .trump {
+    display: none;
+  }
+}
+
+.bar .trump strong {
+  font-size: 1.15rem;
+}
+
+.bar {
+  flex-wrap: wrap;
+}
+
+.bar-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.link:disabled {
+  opacity: 0.5;
+}
+
+.opponents {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.player {
+  background: rgba(0, 0, 0, 0.25);
+  border: 2px solid transparent;
+  border-radius: 10px;
+  padding: 6px 8px;
+  min-width: 96px;
+  flex: 1 1 96px;
+  max-width: 180px;
+}
+
+.player.turn {
+  border-color: var(--gold);
+}
+
+.player .name {
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.player .numbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.badge {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 5px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--black);
+  font-size: 0.75rem;
+  vertical-align: middle;
+}
+
+.badge.gold {
+  background: var(--gold);
+}
+
+.center {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 150px;
+}
+
+.center-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+/* The trump suit: a gold coin beside the trick, so it isn't taken for a played card. */
+.trump-coin {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 70px;
+  height: 70px;
+  margin-right: 18px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff6d5, #f2c14e 55%, #c9952a);
+  border: 3px solid #a8791c;
+  box-shadow:
+    inset 0 0 0 3px rgba(255, 255, 255, 0.45),
+    0 3px 8px rgba(0, 0, 0, 0.4);
+}
+
+.trump-coin .label {
+  color: #5a4210;
+  font-size: 0.6rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.trump-coin .symbol {
+  font-size: 1.9rem;
+  line-height: 1;
+}
+
+.trump-coin.suit-spades { color: var(--spades); }
+.trump-coin.suit-hearts { color: var(--hearts); }
+.trump-coin.suit-diamonds { color: var(--diamonds); }
+.trump-coin.suit-clubs { color: var(--clubs); }
+
+.trick {
+  display: flex;
+  padding-top: 12px;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  min-height: calc(var(--card-h) + 22px);
+}
+
+/* On a phone, 5 or 6 cards don't fit in one row beside the coin: they go in two rows of 3, with
+   the coin beside both rows, and room for both rows is kept from the start so nothing jumps. */
+.trick.two-rows {
+  display: grid;
+  grid-template-columns: repeat(3, var(--card-w));
+  align-content: center;
+  min-height: calc(2 * (var(--card-h) + 22px) + 8px);
+}
+
+@media (min-width: 700px) {
+  .trick.two-rows {
+    display: flex;
+    min-height: calc(var(--card-h) + 22px);
+  }
+}
+
+.played {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.played.winner figcaption {
+  color: var(--gold);
+}
+
+.played figcaption {
+  font-size: 0.75rem;
+  color: var(--muted);
+  max-width: 64px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.status {
+  margin: 0;
+  text-align: center;
+  font-weight: 600;
+  min-height: 1.4em;
+}
+
+.mine {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.mine .player {
+  flex: none;
+  max-width: 260px;
+  width: 100%;
+}
+
+.hand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding-top: 10px;
+  max-width: 100%;
+  /* --n, set on the hand, is the number of cards in its longest row. */
+  --room: min(100vw - 16px, 1152px);
+}
+
+/* Spades and hearts in one row, diamonds and clubs in the other. */
+.hand-row {
+  display: flex;
+  justify-content: center;
+  max-width: 100%;
+}
+
+/* The cards in a row overlap as much as they need to, so the longest row fits. */
+.hand .card + .card {
+  margin-left: min(4px, calc((var(--room) - var(--n) * var(--card-w) - 12px) / (var(--n) - 1)));
+}
+
+.hand .card.new-suit {
+  margin-left: min(12px, calc((var(--room) - var(--n) * var(--card-w) - 12px) / (var(--n) - 1) + 12px));
+}
+
+/* Cards chosen to bury or to make a combination are lifted. */
+.card.selected {
+  transform: translateY(-10px);
+  outline: 3px solid var(--gold);
+  outline-offset: -1px;
+}
+
+/* End of hand and game over */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.result {
+  background: var(--felt-dark);
+  width: min(440px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.result h2 {
+  margin: 0;
+  text-align: center;
+}
+
+.result h3 {
+  margin: 4px 0 -4px;
+}
+
+/* The Rules window: compact, clear of the screen's edges, and scrolling inside if it must. */
+.rules {
+  width: min(560px, 100%);
+  max-height: min(86dvh, 760px);
+  overflow-y: auto;
+  gap: 10px;
+  font-size: 0.92rem;
+}
+
+.dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.dialog-head h2 {
+  text-align: left;
+  outline: none;
+}
+
+.close {
+  background: transparent;
+  border: none;
+  color: var(--ink);
+  font-size: 1.8rem;
+  line-height: 1;
+  padding: 0 4px;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin: 6px 0 0;
+}
+
+.fact {
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+
+.fact dt {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.fact dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.rules-list {
+  padding-left: 18px;
+  margin: 8px 0 0;
+  line-height: 1.4;
+}
+
+.rules-list li + li {
+  margin-top: 3px;
+}
+
+.result table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.result th,
+.result td {
+  padding: 6px 4px;
+  text-align: right;
+}
+
+.result th:first-child,
+.result td:first-child {
+  text-align: left;
+}
+
+.result th {
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+
+.result tbody tr {
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.result tr.winner td {
+  color: var(--gold);
+  font-weight: 700;
+}
+
+.plus {
+  color: #9be59b;
+}
+
+.minus {
+  color: #ff9c9c;
+}
+
+/* Larger screens: the same layout, scaled up, with a gap between suits in the hand. */
+@media (min-width: 700px) {
+  :root {
+    --card-w: 64px;
+    --card-h: 92px;
+  }
+  .card .pip {
+    font-size: 2.3rem;
+  }
+}
+
+@media (min-width: 1000px) and (min-height: 700px) {
+  :root {
+    font-size: 19px;
+    --card-w: 84px;
+    --card-h: 120px;
+  }
+  .table {
+    max-width: 1200px;
+    padding: 16px 24px 24px;
+    gap: 18px;
+  }
+  .bar {
+    font-size: 1rem;
+  }
+  .player {
+    flex: 0 1 220px;
+    max-width: 240px;
+    padding: 10px 14px;
+    border-radius: 14px;
+  }
+  .player .name {
+    font-size: 1.15rem;
+  }
+  .player .numbers {
+    font-size: 0.95rem;
+    gap: 2px 12px;
+  }
+  .mine .player {
+    max-width: 320px;
+  }
+  .trick {
+    gap: 14px;
+  }
+  .played figcaption {
+    font-size: 0.9rem;
+    max-width: 96px;
+  }
+  .status {
+    font-size: 1.2rem;
+  }
+  .card {
+    border-radius: 9px;
+  }
+  .card .corner {
+    top: 5px;
+    left: 6px;
+  }
+  .card .rank {
+    font-size: 1.6rem;
+  }
+  .card .pip.picture {
+    font-size: 3.4rem;
+  }
+  .trump-coin {
+    width: 96px;
+    height: 96px;
+    margin-right: 32px;
+  }
+  .trump-coin .label {
+    font-size: 0.7rem;
+  }
+  .trump-coin .symbol {
+    font-size: 2.6rem;
+  }
+  .card .suit {
+    font-size: 1.3rem;
+  }
+  .card .pip {
+    right: 8px;
+    bottom: 4px;
+    font-size: 3.2rem;
+  }
+  .hand .card + .card {
+    margin-left: min(6px, calc((var(--room) - var(--n) * var(--card-w) - 22px) / (var(--n) - 1)));
+  }
+  .hand .card.new-suit {
+    margin-left: min(22px, calc((var(--room) - var(--n) * var(--card-w) - 22px) / (var(--n) - 1) + 22px));
+  }
+  .choice {
+    min-width: 54px;
+    min-height: 54px;
+    font-size: 1.3rem;
+  }
+  .choice.suit {
+    min-width: 72px;
+    font-size: 2.2rem;
+  }
+  .home {
+    max-width: 520px;
+  }
+  .rules {
+    width: min(780px, 100%);
+    font-size: 0.85rem;
+  }
+  .facts {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+/* Online play: the start screen's sections, the room, and the table's marks. */
+
+.home h2 {
+  margin: 0 0 12px;
+  font-size: 1.15rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.home section form,
+.home .join {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.home .join {
+  margin-top: 14px;
+}
+
+.wide {
+  width: 100%;
+}
+
+.secondary {
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--black);
+  border: none;
+  border-radius: 10px;
+  padding: 12px 20px;
+  font-weight: 700;
+}
+
+.secondary:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.code-input {
+  font-size: 1.4rem;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  text-align: center;
+  font-weight: 700;
+}
+
+.notice {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(200, 16, 46, 0.25);
+  border: 1px solid rgba(255, 154, 154, 0.5);
+  text-align: center;
+}
+
+.code-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.code-panel .hint {
+  margin: 0;
+}
+
+.code {
+  margin: 0;
+  font-size: 3rem;
+  font-weight: 800;
+  letter-spacing: 0.25em;
+  padding-left: 0.25em;
+  color: var(--gold);
+}
+
+.link-text {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+  user-select: all;
+  word-break: break-all;
+  text-align: center;
+}
+
+.seats {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 14px;
+}
+
+.seats li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  font-weight: 600;
+}
+
+.seats li.gone .seat-name {
+  opacity: 0.55;
+}
+
+.lobby .buttons button:not(.primary):not(.secondary) {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 10px;
+  padding: 10px 16px;
+}
+
+.player {
+  position: relative;
+}
+
+.player.away {
+  opacity: 0.6;
+}
+
+.badge.away-badge {
+  background: rgba(255, 255, 255, 0.25);
+  color: var(--ink);
+}
+
+/* Time left for the current turn. */
+.clock {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.35);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.8rem;
+  vertical-align: middle;
+}
+
+.clock.low {
+  background: var(--hearts);
+  color: #fff;
+}
+
+.played-for {
+  font-size: 0.75rem;
+  color: var(--gold);
+  margin-top: 2px;
+}
+
+/* A reaction shows beside the player who sent it. */
+.reaction {
+  position: absolute;
+  top: -14px;
+  right: -6px;
+  font-size: 2rem;
+  line-height: 1;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.4));
+  animation: pop 0.25s ease-out;
+}
+
+@keyframes pop {
+  from {
+    transform: scale(0.3);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reaction {
+    animation: none;
+  }
+}
+
+.reactions {
+  display: flex;
+  gap: 4px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.reaction-button {
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 10px;
+  font-size: 1.3rem;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0;
+}
+
+.reaction-button:disabled {
+  opacity: 0.4;
+}
+
+/* A seat's number: fixed for the game, in playing order. */
+.seat-number {
+  display: inline-block;
+  min-width: 1.35em;
+  height: 1.35em;
+  line-height: 1.35em;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--black);
+  font-size: 0.75em;
+  font-weight: 800;
+  text-align: center;
+  vertical-align: 0.1em;
+}
+
+/* The sound switch in the top bar. */
+.link.icon {
+  padding-left: 8px;
+  padding-right: 8px;
+  line-height: 1;
+}
+
+/* When it's your turn, your box and the bid or trump buttons glow gently. */
+.player.my-turn,
+.mine .actions {
+  animation: your-turn 1.6s ease-in-out infinite;
+}
+
+@keyframes your-turn {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(242, 193, 78, 0);
+  }
+  50% {
+    box-shadow: 0 0 14px 3px rgba(242, 193, 78, 0.55);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .player.my-turn,
+  .mine .actions {
+    animation: none;
+    box-shadow: 0 0 10px 2px rgba(242, 193, 78, 0.45);
+  }
+}
+
+/* The start and room screens keep clear of the notch and home bar too. */
+.home {
+  padding-left: max(16px, env(safe-area-inset-left));
+  padding-right: max(16px, env(safe-area-inset-right));
+  padding-bottom: max(32px, env(safe-area-inset-bottom));
+}
+
+/* The smallest phones: the reaction buttons stay on one row, and the bid buttons on two. */
+@media (max-width: 359px) {
+  .mine .actions {
+    gap: 6px;
+    padding: 10px;
+  }
+  .mine .choice {
+    min-width: 38px;
+  }
+  .reaction-button {
+    min-width: 33px;
+    min-height: 36px;
+    font-size: 1.1rem;
+  }
+}
+
+/* A phone turned sideways is short: tighter spacing, and your box sits beside the reactions (and
+   the bid or trump buttons), so your cards stay on the screen. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .table {
+    gap: 6px;
+  }
+  .center {
+    min-height: 0;
+    gap: 4px;
+  }
+  .trick {
+    padding-top: 4px;
+  }
+  .mine {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px 10px;
+  }
+  .mine .player {
+    width: auto;
+    flex: 0 1 260px;
+  }
+  .mine .hand {
+    flex-basis: 100%;
+    padding-top: 2px;
+  }
+  :root {
+    --card-w: 52px;
+    --card-h: 74px;
+  }
+  .card .pip {
+    font-size: 1.9rem;
+  }
+  .mine .player {
+    flex-basis: 200px;
+  }
+  .mine .actions {
+    padding: 6px 8px;
+    gap: 6px;
+  }
+  .mine .choice {
+    min-width: 38px;
+    min-height: 38px;
+  }
+  /* Sideways, even a 6-card trick fits in one row. */
+  .trick.two-rows {
+    display: flex;
+    min-height: calc(var(--card-h) + 22px);
+  }
+}
+
+/* The install hint at the bottom of the start screen. */
+.install {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.install p {
+  margin: 0;
+}
+
+.install strong {
+  color: var(--ink);
+}
+
+/* Installed on an iPhone, the page goes under the status bar: the start screen keeps clear of it. */
+.home {
+  padding-top: max(32px, calc(env(safe-area-inset-top) + 16px));
+}
+
+/* Who made the game, at the bottom of the start screen. */
+.credits {
+  margin-top: 8px;
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--muted);
+  text-wrap: balance;
+}
+
+.credits p {
+  margin: 0 0 4px;
+}
+
+.credits .person {
+  white-space: nowrap;
+}
+
+/* Northern Pinochle: teams, the blind, calls, meld and burying. */
+
+/* Your team's boxes have a blue edge, the other team's a red one. */
+.player.us {
+  border-left: 5px solid #6fa8ff;
+}
+
+.player.them {
+  border-left: 5px solid #ff8a80;
+}
+
+.player.turn {
+  border-color: var(--gold);
+}
+
+.team-0-text {
+  color: #9cc4ff;
+}
+
+.team-1-text {
+  color: #ffb3ab;
+}
+
+.card.small {
+  --card-w: 44px;
+  --card-h: 63px;
+}
+
+.card.small .rank {
+  font-size: 1rem;
+}
+
+.card.small .pip {
+  font-size: 1.5rem;
+}
+
+.blind,
+.called,
+.buried {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.blind {
+  flex-direction: column;
+}
+
+.blind-cards {
+  display: flex;
+  gap: 6px;
+}
+
+.buried {
+  margin: 12px 0;
+}
+
+.events {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.amounts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+  margin-bottom: 10px;
+}
+
+.amounts .choice {
+  min-width: 48px;
+}
+
+.panel-title {
+  margin: 0 0 8px;
+  font-weight: 600;
+}
+
+.call-list,
+.meld-list,
+.meld-summary {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+}
+
+.call-list li + li {
+  margin-top: 6px;
+}
+
+.call-list button {
+  width: 100%;
+  text-align: left;
+}
+
+.meld-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.meld-name {
+  font-weight: 600;
+  flex: none;
+}
+
+.meld-cards {
+  color: var(--muted);
+  flex: 1;
+}
+
+.remove {
+  font-size: 1.3rem;
+  line-height: 1;
+  padding: 0 6px;
+}
+
+.meld-panel,
+.mine .actions {
+  width: min(560px, 100%);
+}
+
+.error {
+  color: #ffb3ab;
+  margin: 4px 0;
+}
+
+.meld-table {
+  border-collapse: collapse;
+  width: 100%;
+  margin-top: 10px;
+  font-size: 0.9rem;
+}
+
+.meld-table th,
+.meld-table td {
+  text-align: left;
+  padding: 3px 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.meld-table td + td,
+.meld-table th + th {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.scores {
+  font-weight: 600;
+}
+
+/* The panels for your turn: a title, then the choices, then the buttons, one under another. */
+.panel.actions {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  text-align: center;
+}
+
+.panel.actions .hint,
+.panel.actions .panel-title {
+  margin: 0;
+}
+
+.meld-list {
+  text-align: left;
+}
+
+/* During the bidding, the bid so far sits in the middle of the table. */
+.bid-board {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--card-h);
+  min-width: 120px;
+  padding: 8px 18px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.bid-board strong {
+  font-size: 2.4rem;
+  line-height: 1.1;
+  color: var(--gold);
+}
+
+.last-bid {
+  margin: 0;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* A dot in the team's colour, beside names. */
+.team-dot {
+  display: inline-block;
+  width: 0.62em;
+  height: 0.62em;
+  border-radius: 50%;
+  margin-right: 0.3em;
+  vertical-align: 0.05em;
+  flex: none;
+}
+
+.team-dot.us {
+  background: #6fa8ff;
+}
+
+.team-dot.them {
+  background: #ff8a80;
+}
+
+.auto-bid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.auto-bid input {
+  width: 5em;
+  font: inherit;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+}
+
+.auto-bid button:not(.secondary) {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 10px;
+  padding: 8px 14px;
+}
+
+.auto-bid-panel {
+  width: min(560px, 100%);
+}
+
+.notice-line {
+  margin: 0;
+  color: var(--gold);
+}
+
+.meld-show {
+  width: min(720px, 100%);
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.meld-seat p {
+  margin: 8px 0 4px;
+}
+
+.meld-cards-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.result p.welcome-team {
+  margin: 0;
+  text-align: left;
+}
+
+.meld-cards-row {
+  gap: 14px;
+}
+
+.meld-suit {
+  display: flex;
+  gap: 3px;
+}
+
+.meld-points {
+  font-weight: 600;
+  flex: none;
+}
+
+.result p.needed {
+  margin: 12px 0 14px;
+  color: var(--gold);
+}
+
+/* The ⋯ menu in the top bar, for the rarely used Concede and Quit. */
+.menu {
+  position: relative;
+}
+
+.menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+}
+
+.menu-items {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 21;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--felt-dark);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
+.menu-items .link {
+  white-space: nowrap;
+  text-align: left;
+}
+
+/* On a phone there is room for the name and the bid badge, not the computer tag. */
+@media (max-width: 479px) {
+  .player .tag {
+    display: none;
+  }
+}
+
+/* The name line: only the name shrinks (with "…"), so the badges always show. */
+.player .name {
+  display: flex;
+  align-items: center;
+}
+
+.player .name > * {
+  flex: none;
+}
+
+.player .name > .player-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.badge.won-bid {
+  margin-left: 0;
+}
+
+.player .name > .tag {
+  margin-left: 4px;
+}
+
+/* The status and the cards in one column beside the trump coin, so the status is centred over the cards. */
+.center-main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.center-main .status {
+  margin: 0;
+}
+
+/* The start window: everything left-aligned, the two team lines close together. */
+.result.welcome,
+.result.welcome h2,
+.result.welcome .hint {
+  text-align: left;
+}
+
+.welcome-teams {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 16px 0;
+}
+
+.result.welcome .hint {
+  margin: 0 0 16px;
+}
+
+/* Room between the last row of meld cards and the button. */
+.meld-show > .primary {
+  margin-top: 20px;
+}

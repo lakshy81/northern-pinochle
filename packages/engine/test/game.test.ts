@@ -5,6 +5,8 @@ import {
   type GameState,
   type Suit,
   apply,
+  buryableCards,
+  callKeptCards,
   cardId,
   cardsFor,
   handSize,
@@ -17,6 +19,8 @@ import {
   startNextHand,
   teammatesToRight,
   trickWinner,
+  view,
+  winningScore,
 } from "../src";
 import { cards, hands, ids } from "./helpers";
 
@@ -36,7 +40,7 @@ function atCalling(players: number, bidWinner: number, trump: Suit, handList: Ca
   return {
     ...state,
     hands: handList,
-    kitty: [],
+    blind: [],
     bidWinner,
     bid: 60,
     currentBid: 60,
@@ -59,12 +63,12 @@ describe("cards and dealing", () => {
     expect(cardsFor(8).filter((c) => c.rank === "9")).toHaveLength(4);
   });
 
-  it("deals 19 or 20 cards each and 4 to the kitty, every card once", () => {
+  it("deals 19 or 20 cards each and 4 to the blind, every card once", () => {
     for (const players of [4, 6, 8]) {
       const state = newGame(players, { seed: players });
       expect(state.hands.every((h) => h.length === handSize(players))).toBe(true);
-      expect(state.kitty).toHaveLength(4);
-      const all = [...state.hands.flat(), ...state.kitty].map(cardId);
+      expect(state.blind).toHaveLength(4);
+      const all = [...state.hands.flat(), ...state.blind].map(cardId);
       expect(new Set(all).size).toBe(cardsFor(players).length);
     }
   });
@@ -99,9 +103,9 @@ describe("bidding", () => {
     expect(apply(state, 3, bid(70)).ok).toBe(false);
   });
 
-  it("ends when everyone but the high bidder has passed, and adds the kitty to their hand", () => {
+  it("ends when everyone but the high bidder has passed, and adds the blind to their hand", () => {
     let state = start();
-    const kitty = state.kitty;
+    const blind = state.blind;
     state = move(state, 0, bid(50));
     state = move(state, 1, bid(52));
     state = move(state, 2, pass);
@@ -110,7 +114,7 @@ describe("bidding", () => {
     state = move(state, 0, pass);
     expect(state).toMatchObject({ phase: "trump", bidWinner: 1, bid: 52, turn: 1 });
     expect(state.hands[1]).toHaveLength(23);
-    expect(ids(state.hands[1] ?? [])).toEqual(expect.arrayContaining(ids(kitty)));
+    expect(ids(state.hands[1] ?? [])).toEqual(expect.arrayContaining(ids(blind)));
   });
 
   it("skips a player who raised and passed, who wins if everyone after passes", () => {
@@ -290,6 +294,56 @@ describe("meld and burying", () => {
   });
 });
 
+describe("burying the cards of a call", () => {
+  // Seat 0 holds A, 10, K, Q of hearts and calls the J♥ for a run; no teammate has it.
+  function afterFailedCall(): GameState {
+    const [bidder] = hands("AH 10H KH QH 9S 9C KC 10C JC QC AD");
+    let state = atCalling(4, 0, "hearts", [bidder as Card[], [], cards("JS"), []]);
+    state = move(state, 0, { type: "call", combination: { kind: "run", level: 1 }, kind: "J-hearts" });
+    expect(state.calls[0]).toMatchObject({ from: null, card: null });
+    return state;
+  }
+
+  it("keeps back the cards the bid winner holds for a call, even if no one had the called card", () => {
+    const state = afterFailedCall();
+    expect(callKeptCards(state).sort()).toEqual(["10-hearts-1", "A-hearts-1", "K-hearts-1", "Q-hearts-1"]);
+  });
+
+  it("shows them to the whole table from the call, as the bid winner shows them when calling", () => {
+    const state = afterFailedCall();
+    for (const seat of [0, 1, 2, 3]) {
+      expect(view(state, seat).callKept.sort()).toEqual(["10-hearts-1", "A-hearts-1", "K-hearts-1", "Q-hearts-1"]);
+    }
+  });
+
+  it("doesn't let them be buried, though they are outside the meld", () => {
+    let state = afterFailedCall();
+    for (const seat of [1, 2, 3]) state = move(state, seat, { type: "declareMeld", meld: [] });
+    // Just the hearts marriage in meld: the A♥ and 10♥ are outside it, but kept back by the call.
+    state = move(state, 0, { type: "declareMeld", meld: [{ kind: "marriage", suit: "hearts", cards: ["K-hearts-1", "Q-hearts-1"] }] });
+    expect(buryableCards(state).map(cardId)).not.toContain("A-hearts-1");
+    expect(buryableCards(state).map(cardId)).not.toContain("10-hearts-1");
+    const refused = apply(state, 0, { type: "bury", cards: ["A-hearts-1", "9-spades-1", "9-clubs-1", "K-clubs-1"] });
+    expect(refused).toMatchObject({ ok: false });
+    expect(apply(state, 0, { type: "bury", cards: ["9-spades-1", "9-clubs-1", "K-clubs-1", "10-clubs-1"] }).ok).toBe(true);
+  });
+
+  it("makes the bid winner leave 4 cards to bury besides the call's cards", () => {
+    // 8 cards: the 4 hearts are kept back by the failed call, so only the other 4 can be buried.
+    const [bidder] = hands("AH 10H KH QH 9S 9C KC QC");
+    let state = atCalling(4, 0, "hearts", [bidder as Card[], [], cards("JS"), []]);
+    state = move(state, 0, { type: "call", combination: { kind: "run", level: 1 }, kind: "J-hearts" });
+    for (const seat of [1, 2, 3]) state = move(state, seat, { type: "declareMeld", meld: [] });
+    const hearts = { kind: "marriage" as const, suit: "hearts" as const, cards: ["K-hearts-1", "Q-hearts-1"] };
+    const clubs = { kind: "marriage" as const, suit: "clubs" as const, cards: ["K-clubs-1", "Q-clubs-1"] };
+    // The clubs marriage would leave only 2 cards to bury.
+    expect(apply(state, 0, { type: "declareMeld", meld: [hearts, clubs] })).toMatchObject({ ok: false });
+    expect(proposedMeld(state, 0).flatMap((u) => u.cards)).not.toContain("K-clubs-1");
+    state = move(state, 0, { type: "declareMeld", meld: [hearts] });
+    expect(buryableCards(state).map(cardId).sort()).toEqual(["9-clubs-1", "9-spades-1", "K-clubs-1", "Q-clubs-1"]);
+  });
+});
+
 describe("tricks", () => {
   const play = (seat: number, text: string) => ({ seat, card: cards(text)[0] as Card });
 
@@ -392,21 +446,28 @@ describe("scoring a hand", () => {
     expect(result?.teams[1]).toMatchObject({ tookTrick: false, points: 0 });
   });
 
-  it("ends the game at 1000, and the bid winner's team wins if both reach it", () => {
+  it("ends the game at 500 with 4 players, and the bid winner's team wins if both reach it", () => {
     const state = lastTrick(["AS", "9S", "KS", "QS"], {
       meldPoints: [60, 30, 0, 0],
       trickPoints: [10, 10],
       tricksTaken: [5, 13],
-      scores: [990, 990],
+      scores: [490, 490],
       bidWinner: 1,
     });
-    // Team 1 won the bid (seat 1) and made it: 30 + 10 = 40 < 50? Set. So only team 0 reaches 1000.
+    // Team 1 won the bid (seat 1) and went set: 30 + 10 = 40 < 50. So only team 0 reaches 500.
     const done = finish(state);
     expect(done).toMatchObject({ phase: "gameOver", winner: 0 });
 
     const both = finish({ ...state, meldPoints: [60, 60, 0, 0] });
-    expect(both.scores.every((s) => s >= 1000)).toBe(true);
+    expect(both.scores.every((s) => s >= 500)).toBe(true);
     expect(both.winner).toBe(1);
+
+    // Short of 500, the game goes on.
+    expect(finish({ ...state, scores: [400, 400] }).phase).toBe("handOver");
+  });
+
+  it("is played to 1000 with 6 or 8 players", () => {
+    expect([4, 6, 8].map(winningScore)).toEqual([500, 1000, 1000]);
   });
 });
 
@@ -450,7 +511,7 @@ describe("random games", () => {
             const action = state.phase === "bidding" ? pick([...actions.slice(0, 2), pass, pass]) : pick(actions);
             state = move(state, seat, action);
             const total = state.hands.flat().length + state.buried.length + state.tricks.length * players +
-              (state.currentTrick?.plays.length ?? 0) + (state.bidWinner === null ? state.kitty.length : 0);
+              (state.currentTrick?.plays.length ?? 0) + (state.bidWinner === null ? state.blind.length : 0);
             expect(total).toBe(cardsFor(players).length);
           }
           const result = state.lastHand;

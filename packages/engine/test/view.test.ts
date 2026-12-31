@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Action, type GameState, apply, cardId, newGame, proposedMeld, view } from "../src";
+import { type Action, type GameState, apply, callKeptCards, cardId, newGame, proposedMeld, view } from "../src";
 
 function move(state: GameState, seat: number, action: Action): GameState {
   const result = apply(state, seat, action);
@@ -42,28 +42,38 @@ describe("what each player sees", () => {
     return found;
   }
 
-  it("never includes other players' cards, except the kitty and those shown in meld or called", () => {
+  it("never includes other players' cards, except the blind and those shown in meld or called", () => {
     for (const state of Object.values(states)) {
       for (let seat = 0; seat < 4; seat++) {
         const seen = cardIds(view(state, seat));
         const melds = state.phase === "meld" ? [] : state.melds;
-        const shown = cardIds([melds, state.calls, state.phase === "bidding" ? [] : state.kitty]);
+        const shown = cardIds([melds, state.calls, callKeptCards(state), state.phase === "bidding" ? [] : state.blind]);
         for (let other = 0; other < 4; other++) {
           if (other === seat) continue;
           for (const card of state.hands[other] ?? []) {
             if (!shown.has(cardId(card))) expect(seen.has(cardId(card))).toBe(false);
           }
         }
-        // The buried cards and, during the bidding, the kitty.
+        // The buried cards and, during the bidding, the blind.
         if (seat !== state.bidWinner) for (const card of state.buried) expect(seen.has(cardId(card))).toBe(false);
-        if (state.phase === "bidding") for (const card of state.kitty) expect(seen.has(cardId(card))).toBe(false);
+        if (state.phase === "bidding") for (const card of state.blind) expect(seen.has(cardId(card))).toBe(false);
       }
     }
   });
 
-  it("hides the kitty until the bidding is over", () => {
-    expect(view(states.bidding as GameState, 0).kitty).toBeNull();
-    expect(view(states.meld as GameState, 0).kitty).toHaveLength(4);
+  it("gives a seat the cards it may meld with only while it declares", () => {
+    const meld = states.meld as GameState;
+    // Seat 1 (the bid winner) has declared; the others haven't.
+    expect(view(meld, 1).meldable).toBeNull();
+    const seat0 = view(meld, 0).meldable;
+    expect(seat0?.cards.map(cardId).sort()).toEqual((meld.hands[0] ?? []).map(cardId).sort());
+    expect(seat0?.own.sort()).toEqual((meld.hands[0] ?? []).map(cardId).sort());
+    expect(view(states.burying as GameState, 0).meldable).toBeNull();
+  });
+
+  it("hides the blind until the bidding is over", () => {
+    expect(view(states.bidding as GameState, 0).blind).toBeNull();
+    expect(view(states.meld as GameState, 0).blind).toHaveLength(4);
   });
 
   it("shows only who has declared meld, until everyone has", () => {
