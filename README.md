@@ -15,7 +15,7 @@ Pinochle is a popular card game. Northern Pinochle is Pinochle as the Jarecki fa
 - Everyone gets 19 or 20 cards, and 4 are left over as the kitty.
 - Players bid, going around until all but one have passed. The bid winner takes the kitty, names trump, and may call for a card from a teammate.
 - Everyone lays out meld: runs, marriages, pinochles, arounds, roundhouses and the trump 9. The bid winner then buries 4 cards, saying how many are trump.
-- In the tricks, follow suit and beat the trick if you can, otherwise trump. Each A, 10 and K taken is worth 1 point, and the last trick is worth 2 more (3 with 6 or 8 players).
+- In the tricks, follow suit and beat the trick if you can, otherwise trump. Each A, 10 and K taken is worth 1 point, and the last trick is worth 2 more (3 with 6 players, 4 with 8).
 - The bid winner's team scores what it made if it reaches its bid and takes a trick, and otherwise loses the bid. The other team scores its meld and tricks if it takes a trick.
 
 The full rules are in [RULES.md](RULES.md).

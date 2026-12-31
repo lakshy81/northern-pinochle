@@ -1,0 +1,17 @@
+{
+  "name": "@pinochle/bots",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@pinochle/engine": "0.1.0"
+  },
+  "scripts": {
+    "measure": "tsx scripts/measure.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16"
+  }
+}

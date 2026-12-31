@@ -74,6 +74,7 @@ Every player then lays out their meld for the whole table to see. These are the 
 | Run | A, 10, K, Q, J of trump | 15 | Its K and Q can't also make marriages |
 | Double run | Two each of A, 10, K, Q, J of trump | 150 | Its K and Q can't also make marriages |
 | Triple run | Three each of A, 10, K, Q, J of trump | 225 | Its K and Q can't also make marriages |
+| Quadruple run | Four each of A, 10, K, Q, J of trump | 300 | Its K and Q can't also make marriages |
 | Marriage | K and Q of one suit | 4 in trump, 2 otherwise | Its cards can't be in a run, a roundhouse or another marriage |
 | Double marriage | Two each of K and Q of trump | 30 | Its cards can't be in a run, a roundhouse or another marriage |
 | Triple marriage | Three each of K and Q of trump | 60 | Its cards can't be in a run, a roundhouse or another marriage |
@@ -94,10 +95,10 @@ Every player then lays out their meld for the whole table to see. These are the 
 | Triple kings around | Three K of each suit | 120 | Its cards can't be in another around |
 | Triple queens around | Three Q of each suit | 90 | Its cards can't be in another around |
 | Triple jacks around | Three J of each suit | 60 | Its cards can't be in another around |
-| Roundhouse | A, K and Q of each suit | 25 | Its cards can't be in an around, and its K and Q can't make marriages; they can be in a run |
+| Roundhouse | K and Q of each suit | 25 | Its cards can't be in an around or a marriage; they can be in a run |
 | Trump 9 | The 9 of trump (6 or 8 players) | 1 | |
 
-Each card counts in only one run, double run or triple run. More copies than the table lists score as the biggest combination plus the rest: four runs of trump, for example, are a triple run and a run, and five marriages of trump are a quadruple marriage and a marriage.
+Each card counts in only one run, double run, triple run or quadruple run. More copies than the table lists score as the biggest combination plus the rest: five runs of trump, for example, are a quadruple run and a run, and five marriages of trump are a quadruple marriage and a marriage.
 
 Apart from these restrictions, one card may count in several combinations. For example, the same Q♠ can be in a marriage, Queens around and a pinochle. A called card counts only in the bid winner's meld.
 
@@ -123,7 +124,7 @@ A trick is won by the highest trump in it or, if there is none, by the highest c
 
 Each **A, 10 and K** a team takes in tricks or buries is worth 1 point. Q, J and 9 are worth nothing.
 
-The team that takes the **last trick** scores a bonus: 2 points with 4 players, 3 with 6 or 8.
+The team that takes the **last trick** scores a bonus: 2 points with 4 players, 3 with 6, and 4 with 8.
 
 A team's points for the hand are its meld, its buried cards and its tricks added together.
 

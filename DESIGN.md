@@ -1,6 +1,6 @@
 # Northern Pinochle: design
 
-How the Northern Pinochle web game will be built. The game itself is described in [RULES.md](RULES.md). Nothing is built yet: this is the plan, and it will be rewritten to describe the program as it is once it exists.
+How the Northern Pinochle web game will be built. The game itself is described in [RULES.md](RULES.md). So far the rules engine (`packages/engine`) and the Standard computer players (`packages/bots`) are built; the rest is the plan, and this document will be rewritten to describe the program as it is once it exists.
 
 The plan follows the Weirdy card game, whose program already does most of what this one needs: rooms with codes and links, coming back after a dropped connection, computer players in any seat, the turn clock and pause, reactions, limits per address, hosting, and installing to the home screen. What is new here is the game itself: teams, a long auction, the kitty, calling, meld and burying, and hands of up to 20 cards.
 
@@ -71,7 +71,7 @@ Either way, a declared meld is a list of combinations, each with the exact cards
 
 **Finding the best meld.** Most combinations can share cards, so the best meld is found by choosing only what conflicts:
 - **Runs** use trump A, 10, K, Q, J; their K and Q can't also make marriages.
-- **Roundhouses** use A, K and Q of every suit; their cards can't be in arounds, and their K and Q can't make marriages, but they can be in a run.
+- **Roundhouses** use K and Q of every suit; their cards can't be in arounds or marriages, but they can be in a run.
 - Everything else (marriages, pinochles, arounds, the trump 9) takes what's left, as many as it can.
 
 So the module tries every number of runs and every number of roundhouses the cards allow (at most a handful of each), scores what's left for each, and keeps the best. Holdings bigger than the table's biggest combination score as that combination plus the rest, as RULES.md says.
@@ -148,10 +148,17 @@ It uses the same Render account as Weirdy. Render's free plan gives 750 hours a 
 
 Weirdy's planned app-store phase would apply to this game too, later.
 
+## Working on it
+
+Node.js is needed, the version in `.node-version`. In the repository folder:
+- `npm install` once, to fetch the tools;
+- `npm run check` to check the types and run the tests (a second or two);
+- `npm run measure -w @pinochle/bots` to measure the computer players in simulated games (see COMPUTER-PLAYERS.md).
+
 ## Testing
 
 As in Weirdy:
-- unit tests for the engine, with the meld tests above, and for every phase of a hand: bidding (raises of 1 to 10, raise and pass, everyone passing), the kitty, trump, calling (only for a combination missing just the called cards, a second call for the same or another combination, who is asked, the second call with 8 players, running out of teammates), declaring meld at the same time, burying (only cards outside the meld, the number of trump told), legal cards, who wins a trick with identical cards, scoring (the last-trick bonus of 2 or 3, bids made and set, a team that takes no trick, both teams reaching 1000), conceding, and the deal passing to the left;
+- unit tests for the engine, with the meld tests above, and for every phase of a hand: bidding (raises of 1 to 10, raise and pass, everyone passing), the kitty, trump, calling (only for a combination missing just the called cards, a second call for the same or another combination, who is asked, the second call with 8 players, running out of teammates), declaring meld at the same time, burying (only cards outside the meld, the number of trump told), legal cards, who wins a trick with identical cards, scoring (the last-trick bonus of 2, 3 or 4, bids made and set, a team that takes no trick, both teams reaching 1000), conceding, and the deal passing to the left;
 - thousands of simulated games between computer players, for 4, 6 and 8 players, checking that every move is legal, every card is dealt once and scores add up;
 - views never contain hidden cards;
 - the timing, messages and server tests carried over from Weirdy, with the new moves;
