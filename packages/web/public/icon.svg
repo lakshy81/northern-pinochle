@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Northern Pinochle's icon: the pinochle (the Queen of spades and the Jack of diamonds) fanned on
+       the green table, drawn to fit inside the circle Android may cut it to. -->
+  <defs>
+    <radialGradient id="felt" cx="50%" cy="45%" r="70%">
+      <stop offset="0" stop-color="#2a7446"/>
+      <stop offset="0.55" stop-color="#1d5e36"/>
+      <stop offset="1" stop-color="#154629"/>
+    </radialGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#felt)"/>
+  <g font-family="Georgia, 'Times New Roman', serif" font-weight="700" text-anchor="middle">
+    <g transform="rotate(-10 377 760)">
+      <rect x="212" y="282" width="330" height="480" rx="34" fill="#fffdf7" stroke="#f2c14e" stroke-width="14"/>
+      <text x="377" y="530" font-size="230" fill="#1b1b1b">Q</text>
+      <text x="377" y="670" font-size="130" fill="#1b1b1b">&#9824;&#xFE0E;</text>
+    </g>
+    <g transform="rotate(10 647 760)">
+      <rect x="482" y="282" width="330" height="480" rx="34" fill="#fffdf7" stroke="#f2c14e" stroke-width="14"/>
+      <text x="647" y="530" font-size="230" fill="#1259c3">J</text>
+      <text x="647" y="670" font-size="130" fill="#1259c3">&#9830;&#xFE0E;</text>
+    </g>
+  </g>
+</svg>

@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build"
+    "build": "vite build",
+    "icons": "node scripts/icons.mjs"
   },
   "dependencies": {
     "@pinochle/bots": "0.1.0",
