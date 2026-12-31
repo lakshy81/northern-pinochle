@@ -8,7 +8,8 @@
     "@pinochle/engine": "0.1.0"
   },
   "scripts": {
-    "measure": "tsx scripts/measure.ts"
+    "measure": "tsx scripts/measure.ts",
+    "versus": "tsx scripts/versus.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

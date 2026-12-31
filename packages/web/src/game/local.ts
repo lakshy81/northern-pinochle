@@ -1,5 +1,6 @@
 // A practice game, played entirely in the browser: one person against computer players.
 
+import type { Level } from "@pinochle/bots";
 import type { Action, PlayerView } from "@pinochle/engine";
 import { COMPUTER_NAMES, Table } from "@pinochle/table";
 import type { ClientStatus, GameClient, MeldSetting, Seat } from "./client";
@@ -10,6 +11,8 @@ export interface LocalGameOptions {
   /** The person's name. They sit in seat 0. */
   name: string;
   meld: MeldSetting;
+  /** How well the computer players play. */
+  level: Level;
   /** Fixes the deals, to replay a game. */
   seed?: number;
   /** How long a computer player takes to move, in milliseconds. */
@@ -37,6 +40,7 @@ export class LocalGame implements GameClient {
     // No time limit for the person: it's their own game.
     this.table = new Table({
       computers: this.seats.map((s) => s.computer),
+      level: options.level,
       ...(options.seed === undefined ? {} : { seed: options.seed }),
       ...(options.moveDelay === undefined ? {} : { moveDelay: options.moveDelay }),
       ...(options.trickDelay === undefined ? {} : { trickDelay: options.trickDelay }),

@@ -4,11 +4,12 @@ import { type Locator, type Page, expect, test } from "@playwright/test";
 const tap = (card: Locator) => card.click({ position: { x: 6, y: 10 } });
 
 /** Starts a practice game from the start screen. */
-async function start(page: Page, players: number, meld: "Proposed" | "By hand", seed: number) {
+async function start(page: Page, players: number, meld: "Proposed" | "By hand", seed: number, level: "Standard" | "Strong" = "Standard") {
   await page.goto(`/?fast&seed=${seed}`);
   await page.getByPlaceholder("Name").fill("Tester");
   await page.getByRole("button", { name: String(players), exact: true }).click();
   await page.getByRole("button", { name: meld, exact: true }).click();
+  await page.getByRole("button", { name: level, exact: true }).click();
   await page.getByRole("button", { name: "Start practice" }).click();
   await expect(page.getByRole("dialog", { name: "Your seat" })).toContainText("You're in seat 1");
   await page.getByRole("button", { name: "Start", exact: true }).click();
@@ -229,4 +230,14 @@ test("while burying, the Meld button shows everyone's meld cards again", async (
   await shown.getByRole("button", { name: "Back to the game" }).click();
   await expect(shown).toBeHidden();
   await expect(g("Bury")).toBeVisible();
+});
+
+test("a whole hand against Strong computer players, chosen on the start screen", async ({ page }) => {
+  await start(page, 6, "Proposed", 4, "Strong");
+  const handOver = page.getByRole("dialog", { name: "End of hand" });
+  for (let i = 0; i < 5000 && !(await handOver.isVisible()); i++) await step(page, { bid: false, nextHand: false });
+  await expect(handOver).toContainText("End of hand 1");
+  // The choice is remembered for next time.
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Strong", exact: true })).toHaveAttribute("aria-pressed", "true");
 });
