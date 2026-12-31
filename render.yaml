@@ -1,0 +1,25 @@
+# The game on Render (https://render.com/docs/blueprint-spec): a free web service that builds the
+# web app and runs the game server, at https://northern-pinochle.onrender.com.
+#
+# New > Blueprint with this repository makes the service from this file. If the service is ever
+# changed by hand in Render's dashboard instead, keep this file the same as the service, as the
+# record of its settings.
+services:
+  - type: web
+    name: northern-pinochle
+    runtime: node
+    plan: free
+    # Where the server runs. It can't be changed later (it would need a new service).
+    region: oregon
+    buildCommand: npm ci && npm run build
+    startCommand: npm run serve
+    healthCheckPath: /health
+    # Each change merged into main is put live. That restarts the server, which ends games in
+    # progress.
+    autoDeployTrigger: commit
+    envVars:
+      # Read each player's address from the X-Forwarded-For header Render adds (see limits.ts and
+      # "Checking a new host" in DESIGN.md). For a check, add PINOCHLE_LOG_ADDRESSES=1 for a
+      # while, then remove it: the log then holds players' addresses.
+      - key: PINOCHLE_TRUST_PROXY
+        value: "1"

@@ -3,6 +3,7 @@ import { LEVELS, type Level } from "@pinochle/bots";
 import { PLAYER_COUNTS } from "@pinochle/engine";
 import { CODE_LENGTH, MELD_SETTINGS, NAME_MAX_LENGTH, cleanCode } from "@pinochle/protocol";
 import type { MeldSetting } from "../game/client";
+import { useInstallOption } from "../game/device";
 import { HowToPlay } from "./Rules";
 
 const NAME_KEY = "pinochle.name";
@@ -204,8 +205,31 @@ export function Home({ initialCode = "", error = null, onPractice, onCreate, onJ
         </button>
       </form>
       <HowToPlay players={players} />
+      <InstallHint />
       <Credits />
     </main>
+  );
+}
+
+/** How to put the game on the home screen, on devices that can and where it isn't already. */
+function InstallHint() {
+  const option = useInstallOption();
+  if (!option) return null;
+  return (
+    <section className="install" aria-label="Install">
+      {option.kind === "button" ? (
+        <>
+          <p>Put Northern Pinochle on your home screen, to open it like an app.</p>
+          <button type="button" className="secondary" onClick={option.install}>
+            Install Northern Pinochle
+          </button>
+        </>
+      ) : (
+        <p>
+          To open Northern Pinochle like an app: tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>.
+        </p>
+      )}
+    </section>
   );
 }
 

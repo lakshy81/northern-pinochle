@@ -1,6 +1,6 @@
 # Northern Pinochle: design
 
-How the Northern Pinochle web game is built, and how the rest of it will be. The game itself is described in [RULES.md](RULES.md). Phases 1, 2 and 4 are built: the rules engine (`packages/engine`), the Standard and Strong computer players (`packages/bots`), the game timing (`packages/table`), the practice game in the browser (`packages/web`), and online play on the Wi-Fi (`packages/protocol`, `packages/server`, and the room in `packages/web`). Hosting and installing to the home screen (phase 3) are still the plan (see Phases), and this document will be rewritten to describe the program as it is once it exists.
+How the Northern Pinochle web game is built, and how the rest of it will be. The game itself is described in [RULES.md](RULES.md). Phases 1 to 4 are built: the rules engine (`packages/engine`), the Standard and Strong computer players (`packages/bots`), the game timing (`packages/table`), the practice game in the browser (`packages/web`), online play (`packages/protocol`, `packages/server`, and the room in `packages/web`), hosting on Render and installing to the home screen. What's left is polish, and this document will be rewritten to describe the program as it is.
 
 Besides the game itself (teams, a long auction, the blind, calling, meld and burying, and hands of up to 20 cards), the finished program needs rooms with codes and links, coming back after a dropped connection, computer players in any seat, the turn clock and pause, reactions, limits per address, hosting, and installing to the home screen.
 
@@ -136,15 +136,39 @@ Eight players and a 20-card hand are the hardest fit on a phone. The phone layou
 
 ## Hosting
 
-The game can run on the Mac for the Wi-Fi, and then on Render's free plan, at its own address (for example northern-pinochle.onrender.com).
+The same server runs in two places. It serves the web app as well as the games, so the game's address is the server's.
 
-It shares a Render account with another service. Render's free plan gives 750 hours a month in all, shared by every free service in the account, and one service awake all month uses about 720 of them. Each server sleeps after 15 minutes without visitors, so together they should stay well inside the hours; Render's dashboard shows the hours used. If they ever run out, the services stop until the month ends, and the choice would be to serve both from one service or pay for one.
+**On a Mac, for the Wi-Fi.** `npm start` builds the web app and serves it to anyone on the same Wi-Fi, at an address like `http://192.168.1.180:3000` that it prints (`npm run dev:wifi` does the same with live reloading, on port 5174). The Mac must stay awake while games are played, and macOS asks once to allow incoming connections. The page isn't secure (http), so the phone's share sheet and keeping the screen awake don't work there.
+
+**On Render, for everyone.** At https://northern-pinochle.onrender.com, on Render's free plan in Oregon, which needs no credit card and runs the server unchanged. The service:
+- builds with `npm ci && npm run build` and starts `npm run serve` (the server with `--public`, on the port Render gives in `PORT`), using the Node version in `.node-version`;
+- has `PINOCHLE_TRUST_PROXY=1` set, and its health check at `/health`;
+- puts each change merged into main live, which restarts the server and ends games in progress.
+
+`render.yaml` records these settings: New > Blueprint with this repository makes the service from it. If the service is changed by hand in Render's dashboard, the file must be changed to match.
+
+**Render's free plan.**
+- The server sleeps after 15 minutes with no incoming traffic, and the next visitor waits about a minute for it to wake. Moves count as traffic, and every open game page also sends a ping every 4 minutes, so a paused game or a waiting room doesn't let it sleep and lose the game.
+- 750 free hours a month, shared by every free service in the account. This account has another free service, and one service awake all month uses about 720 hours; since each sleeps when no one is playing, together they should stay well inside the hours. Render's dashboard shows the hours used. If they ever run out, the services stop until the month ends, and the choice would be to serve both from one service or pay for one.
+- Render may restart a free service at any time, which ends games in progress.
+- Render runs Cloudflare in front of the server.
+
+**Checking a new host.** The limits per address only work if the server counts each device's real address, and a device must not be able to claim another one. A hosting service passes the address on in headers, and services differ, so do this check on a new host before relying on the limits, and again if the host changes how it works:
+1. Deploy with `PINOCHLE_TRUST_PROXY=1` and `PINOCHLE_LOG_ADDRESSES=1`. The server's startup lines must say "reading addresses from X-Forwarded-For" and "Logging each connection's address headers"; if they don't, the settings weren't applied.
+2. Open the game on two devices on different networks (for example a laptop on Wi-Fi and a phone on mobile data). In the server's log, each `connection:` line must be "counted as" that device's real address, and the two devices must differ.
+3. Run `npm run check:host -- <the game's address>`. It connects with fake addresses (198.51.100.x) in `X-Forwarded-For`, `X-Real-IP`, `True-Client-IP` and `CF-Connecting-IP`, one at a time. Every resulting `connection:` line must be counted as the computer's real address, never a fake one; a connection the host refuses is fine too.
+4. If a check fails, change `clientAddress` in `packages/server/src/limits.ts` to read the header the host does control, and check again.
+5. Remove `PINOCHLE_LOG_ADDRESSES`, so the log stops recording players' addresses.
+
+Render passed this check in December 2026, for the other service in the same account: Render adds the real address at the end of `X-Forwarded-For` (a fake one sent by a device stays in front of it, and the server counts only the last), replaces a fake `True-Client-IP`, and Cloudflare refuses a fake `CF-Connecting-IP`.
+
+**Installing to the home screen.** The game can be put on a phone's home screen and opened like an app, in its own window without the browser's bars: `manifest.webmanifest` gives its name, icons (the pinochle, Q♠ and J♦, on the green table; `icon.svg`, drawn to PNG by `npm run icons -w @pinochle/web`) and colours. A service worker (`sw.js`) keeps only an offline page, shown when there's no connection; the game itself always comes from the server, so a new version shows up at once. The start screen offers it: Chrome (Android and computers) gets an Install button, an iPhone the hint "Share, then Add to Home Screen", and nothing shows once it is installed. Installed on an iPhone, the page goes under the status bar, and the layout keeps clear of it.
 
 ## Phases
 
 1. **The rules engine and meld, with tests.** Then the Standard computer players, and a practice game in the browser against them, to try the rules early.
 2. **Online on the Wi-Fi.** The server and rooms, with teams. Built.
-3. **Online anywhere, and polish.** Hosting, the phone layouts for 8 players, sounds, installing to the home screen.
+3. **Online anywhere, and polish.** Hosting on Render and installing to the home screen are built; the rest is polish from playing it.
 4. **Strong computer players.** Measured against Standard. Built, before phase 3.
 
 An app-store version may follow later.
@@ -156,6 +180,7 @@ Node.js is needed, the version in `.node-version`. In the repository folder:
 - `npm run dev` to run the game server with live reloading, at http://localhost:5174, for practice games and online games on this computer; `npm run dev:wifi` to also let phones on the same Wi-Fi join (it prints the address to open, like http://192.168.1.180:5174). For a practice game, adding `?seed=123` to the address deals the same game again, and `?fast` makes the computer players move at once;
 - `npm start` to build the app and run the server for the Wi-Fi without live reloading, at port 3000;
 - `npm run check` to check the types and run the tests (a few seconds);
+- `npm run check:host -- <address>` to check a new host passes on devices' addresses (see "Checking a new host");
 - `npm run test:e2e` to play through practice hands and online games in browsers, on computer and phone sizes, with their own quick server on port 3100 (`npx playwright install chromium` once first); `npm run check:all` runs everything (the server's tests serve the built app, so `npm run build` once first);
 - `npm run measure -w @pinochle/bots` to measure the computer players in simulated games (see COMPUTER-PLAYERS.md).
 
