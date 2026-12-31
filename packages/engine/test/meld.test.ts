@@ -13,6 +13,8 @@ import {
   combinationName,
   scoreMeld,
   shuffle,
+  unitFor,
+  unitsFor,
 } from "../src";
 import { cards, ids } from "./helpers";
 
@@ -27,14 +29,9 @@ const names = (result: { combinations: { combination: Parameters<typeof combinat
   result.combinations.map((c) => combinationName(c.combination));
 
 describe("the meld table", () => {
-  it("scores runs, double to quadruple runs, and more runs as the biggest plus the rest", () => {
-    expect(best("AH 10H KH QH JH", "hearts").points).toBe(15);
-    expect(best("AH 10H KH QH JH ".repeat(2), "hearts").points).toBe(150);
-    expect(best("AH 10H KH QH JH ".repeat(3), "hearts").points).toBe(225);
-    expect(best("AH 10H KH QH JH ".repeat(4), "hearts").points).toBe(300);
-    const five = best("AH 10H KH QH JH ".repeat(5), "hearts");
-    expect(five.points).toBe(315);
-    expect(names(five)).toEqual(["Quadruple run", "Run"]);
+  it("scores runs, double to quadruple runs", () => {
+    expect([1, 2, 3, 4].map((n) => best("AH 10H KH QH JH ".repeat(n), "hearts").points)).toEqual([15, 150, 300, 600]);
+    expect(names(best("AH 10H KH QH JH ".repeat(4), "hearts"))).toEqual(["Quadruple run"]);
     // A run only counts in trump.
     expect(best("AH 10H KH QH JH", "spades").points).toBe(2);
   });
@@ -45,7 +42,10 @@ describe("the meld table", () => {
     expect(best("KH QH KH QH", "hearts").points).toBe(30);
     expect(best("KH QH ".repeat(3), "hearts").points).toBe(60);
     expect(best("KH QH ".repeat(4), "hearts").points).toBe(90);
-    expect(best("KH QH ".repeat(5), "hearts").points).toBe(94);
+    // Each marriage of trump past a quadruple adds 30.
+    expect(best("KH QH ".repeat(5), "hearts").points).toBe(120);
+    expect(best("KH QH ".repeat(6), "hearts").points).toBe(150);
+    expect(names(best("KH QH ".repeat(5), "hearts"))).toEqual(["Quintuple marriage of hearts"]);
     expect(best("KS QS KS QS", "hearts").points).toBe(4);
   });
 
@@ -54,20 +54,35 @@ describe("the meld table", () => {
     expect(best("QS JD QS JD", "hearts").points).toBe(30);
     expect(best("QS JD ".repeat(3), "hearts").points).toBe(60);
     expect(best("QS JD ".repeat(4), "hearts").points).toBe(90);
+    expect(best("QS JD ".repeat(5), "hearts").points).toBe(120);
+    expect(best("QS JD ".repeat(6), "hearts").points).toBe(150);
   });
 
-  it("scores arounds, double and triple", () => {
+  it("scores arounds, double to quadruple", () => {
     const around = (rank: string, n: number) => `${rank}S ${rank}H ${rank}D ${rank}C `.repeat(n);
-    expect([1, 2, 3].map((n) => best(around("A", n), "hearts").points)).toEqual([10, 100, 150]);
-    expect([1, 2, 3].map((n) => best(around("K", n), "hearts").points)).toEqual([8, 80, 120]);
-    expect([1, 2, 3].map((n) => best(around("Q", n), "hearts").points)).toEqual([6, 60, 90]);
-    expect([1, 2, 3].map((n) => best(around("J", n), "hearts").points)).toEqual([4, 40, 60]);
+    expect([1, 2, 3, 4].map((n) => best(around("A", n), "hearts").points)).toEqual([10, 100, 200, 400]);
+    expect([1, 2, 3, 4].map((n) => best(around("K", n), "hearts").points)).toEqual([8, 80, 160, 320]);
+    expect([1, 2, 3, 4].map((n) => best(around("Q", n), "hearts").points)).toEqual([6, 60, 120, 240]);
+    expect([1, 2, 3, 4].map((n) => best(around("J", n), "hearts").points)).toEqual([4, 40, 80, 160]);
+    expect(names(best(around("A", 4), "hearts"))).toEqual(["Quadruple aces around"]);
     expect(names(best(around("A", 2), "hearts"))).toEqual(["Double aces around"]);
   });
 
   it("scores the trump 9", () => {
     expect(best("9H", "hearts").points).toBe(1);
     expect(best("9H", "spades").points).toBe(0);
+  });
+
+  it("scores a double roundhouse at 250", () => {
+    const houses = (n: number) => cards("KS QS KH QH KD QD KC QC ".repeat(n));
+    expect(best("KS QS KH QH KD QD KC QC ".repeat(2), "hearts")).toMatchObject({ points: 250 });
+    expect(names(best("KS QS KH QH KD QD KC QC ".repeat(2), "hearts"))).toEqual(["Double roundhouse"]);
+    const declare = (n: number) => {
+      const hand = houses(n);
+      const units = Array.from({ length: n }, (_, i) => ({ kind: "roundhouse" as const, cards: ids(hand.filter((c) => c.copy === i + 1)) }));
+      return checkMeld(units, "hearts", hand);
+    };
+    expect(declare(2)).toMatchObject({ ok: true, points: 250 });
   });
 
   it("scores a declared roundhouse at 25", () => {
@@ -168,6 +183,28 @@ describe("checking a declared meld", () => {
 });
 
 describe("names and combinations", () => {
+  it("recognises the combination some cards make", () => {
+    expect(unitFor(cards("QS JD"), "hearts")).toEqual({ kind: "pinochle", cards: ["Q-spades-1", "J-diamonds-1"] });
+    expect(unitFor(cards("KC QC"), "hearts")).toMatchObject({ kind: "marriage", suit: "clubs" });
+    expect(unitFor(cards("JH QH KH 10H AH"), "hearts")).toMatchObject({ kind: "run" });
+    expect(unitFor(cards("JH QH KH 10H AH"), "spades")).toBeNull();
+    expect(unitFor(cards("KS KH KD KC"), "hearts")).toMatchObject({ kind: "around", rank: "K" });
+    expect(unitFor(cards("KS QS"), "hearts")?.kind).toBe("marriage");
+    expect(unitFor(cards("KS"), "hearts")).toBeNull();
+  });
+
+  it("recognises a combination several times over, such as a triple marriage", () => {
+    const six = cards("KH QH KH QH KH QH");
+    const units = unitsFor(six, "hearts");
+    expect(units).toHaveLength(3);
+    expect(units.every((u) => u.kind === "marriage" && u.suit === "hearts")).toBe(true);
+    expect(new Set(units.flatMap((u) => u.cards)).size).toBe(6);
+    expect(scoreMeld(units, "hearts").points).toBe(60);
+    expect(checkMeld(units, "hearts", six)).toMatchObject({ ok: true, points: 60 });
+    expect(unitsFor(cards("KH QH KH"), "hearts")).toEqual([]);
+    expect(unitsFor(cards("QS JD QS JD"), "hearts").map((u) => u.kind)).toEqual(["pinochle", "pinochle"]);
+  });
+
   it("names combinations as RULES.md does", () => {
     expect(combinationName({ kind: "run", level: 2 })).toBe("Double run");
     expect(combinationName({ kind: "marriage", level: 4, suit: "clubs" })).toBe("Quadruple marriage of clubs");
@@ -181,10 +218,12 @@ describe("names and combinations", () => {
     expect(combinationKinds({ kind: "run", level: 5 }, "hearts")).toBeNull();
   });
 
-  it("groups declared units into the biggest combinations", () => {
-    const unit = (n: number): MeldUnit[] => Array.from({ length: n }, () => ({ kind: "pinochle", cards: [] }));
-    expect(scoreMeld(unit(5), "hearts").points).toBe(94);
-    expect(scoreMeld(unit(8), "hearts").points).toBe(180);
+  it("groups declared units into the biggest combinations, and adds 30 a pinochle past four", () => {
+    const unit = (kind: "pinochle" | "run", n: number): MeldUnit[] => Array.from({ length: n }, () => ({ kind, cards: [] }));
+    expect(scoreMeld(unit("pinochle", 5), "hearts").points).toBe(120);
+    expect(scoreMeld(unit("pinochle", 8), "hearts").points).toBe(210);
+    // Runs past a quadruple still split: a quadruple run and a run.
+    expect(scoreMeld(unit("run", 5), "hearts").points).toBe(615);
   });
 });
 
@@ -226,7 +265,7 @@ describe("bestMeld against a slow search", () => {
     const RUN: Rank[] = ["A", "10", "K", "Q", "J"];
     const HOUSE: Rank[] = ["K", "Q"];
     const AROUND: Rank[] = ["A", "K", "Q", "J"];
-    const aroundPoints: Record<string, number[]> = { A: [10, 100, 150], K: [8, 80, 120], Q: [6, 60, 90], J: [4, 40, 60] };
+    const aroundPoints: Record<string, number[]> = { A: [10, 100, 200, 400], K: [8, 80, 160, 320], Q: [6, 60, 120, 240], J: [4, 40, 80, 160] };
     // Every combination of counts: runs, roundhouses, marriages per suit, arounds per rank.
     const choices: number[][] = [
       upTo(Math.min(...RUN.map((r) => n(r, trump)))),
@@ -254,7 +293,7 @@ describe("bestMeld against a slow search", () => {
           const m = rank === "K" || rank === "Q" ? marriages(suit) : 0;
           if (!fits(n(rank, suit), r, h, m, arounds(rank))) return;
         }
-      let points = group(runs, [15, 150, 225, 300]) + 25 * houses;
+      let points = group(runs, [15, 150, 300, 600]) + group(houses, [25, 250]);
       for (const suit of SUITS) points += suit === trump ? group(marriages(suit), [4, 30, 60, 90]) : 2 * marriages(suit);
       for (const rank of AROUND) points += group(arounds(rank), aroundPoints[rank] as number[]);
       points += group(Math.min(n("Q", "spades"), n("J", "diamonds")), [4, 30, 60, 90]) + n("9", trump);

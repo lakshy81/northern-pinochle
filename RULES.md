@@ -7,7 +7,7 @@ Each hand has two phases:
 1. **Bid and meld.** Players bid how many points their team will make, and then score points for combinations of cards in their hands (meld).
 2. **Tricks.** Players score points for the cards their team takes in tricks.
 
-The game is played over several hands, until a team reaches 1000 points or concedes.
+The game is played over several hands, until a team reaches the winning score (500 points with 4 players, 1000 with 6 or 8) or concedes.
 
 Pinochle is a popular card game. Northern Pinochle is Pinochle as the Jarecki family plays it.
 
@@ -23,7 +23,7 @@ Pinochle is a popular card game. Northern Pinochle is Pinochle as the Jarecki fa
 | 6 | 2 of 3 | 124 | 20 | 4 |
 | 8 | 2 of 4 | 164 | 20 | 4 |
 
-The 4 cards left over (the **kitty**) are set aside face down.
+The 4 cards left over (the **blind**) are set aside face down.
 
 ## Hands
 
@@ -47,9 +47,9 @@ The first bid starts from the lowest bid and may add up to 10 to it:
 
 Raising and passing is how teammates signal meld to each other. By custom, the raise is about one tenth of the meld the player expects to bring.
 
-### The kitty
+### The blind
 
-The 4 kitty cards are turned face up for the whole table to see, and the bid winner adds them to their hand. The bid winner will bury 4 cards after the meld (see below); they need not be the 4 picked up.
+The 4 blind cards are turned face up for the whole table to see, and the bid winner adds them to their hand. The bid winner will bury 4 cards after the meld (see Burying); they need not be the 4 picked up.
 
 ### Trump
 
@@ -73,8 +73,8 @@ Every player then lays out their meld for the whole table to see. These are the 
 |---|---|---|---|
 | Run | A, 10, K, Q, J of trump | 15 | Its K and Q can't also make marriages |
 | Double run | Two each of A, 10, K, Q, J of trump | 150 | Its K and Q can't also make marriages |
-| Triple run | Three each of A, 10, K, Q, J of trump | 225 | Its K and Q can't also make marriages |
-| Quadruple run | Four each of A, 10, K, Q, J of trump | 300 | Its K and Q can't also make marriages |
+| Triple run | Three each of A, 10, K, Q, J of trump | 300 | Its K and Q can't also make marriages |
+| Quadruple run | Four each of A, 10, K, Q, J of trump | 600 | Its K and Q can't also make marriages |
 | Marriage | K and Q of one suit | 4 in trump, 2 otherwise | Its cards can't be in a run, a roundhouse or another marriage |
 | Double marriage | Two each of K and Q of trump | 30 | Its cards can't be in a run, a roundhouse or another marriage |
 | Triple marriage | Three each of K and Q of trump | 60 | Its cards can't be in a run, a roundhouse or another marriage |
@@ -91,24 +91,29 @@ Every player then lays out their meld for the whole table to see. These are the 
 | Double kings around | Two K of each suit | 80 | Its cards can't be in another around |
 | Double queens around | Two Q of each suit | 60 | Its cards can't be in another around |
 | Double jacks around | Two J of each suit | 40 | Its cards can't be in another around |
-| Triple aces around | Three A of each suit | 150 | Its cards can't be in another around |
-| Triple kings around | Three K of each suit | 120 | Its cards can't be in another around |
-| Triple queens around | Three Q of each suit | 90 | Its cards can't be in another around |
-| Triple jacks around | Three J of each suit | 60 | Its cards can't be in another around |
+| Triple aces around | Three A of each suit | 200 | Its cards can't be in another around |
+| Triple kings around | Three K of each suit | 160 | Its cards can't be in another around |
+| Triple queens around | Three Q of each suit | 120 | Its cards can't be in another around |
+| Triple jacks around | Three J of each suit | 80 | Its cards can't be in another around |
+| Quadruple aces around | Four A of each suit | 400 | Its cards can't be in another around |
+| Quadruple kings around | Four K of each suit | 320 | Its cards can't be in another around |
+| Quadruple queens around | Four Q of each suit | 240 | Its cards can't be in another around |
+| Quadruple jacks around | Four J of each suit | 160 | Its cards can't be in another around |
 | Roundhouse | K and Q of each suit | 25 | Its cards can't be in an around or a marriage; they can be in a run |
+| Double roundhouse | Two each of K and Q of each suit | 250 | Its cards can't be in an around or a marriage; they can be in a run |
 | Trump 9 | The 9 of trump (6 or 8 players) | 1 | |
 
-Each card counts in only one run, double run, triple run or quadruple run. More copies than the table lists score as the biggest combination plus the rest: five runs of trump, for example, are a quadruple run and a run, and five marriages of trump are a quadruple marriage and a marriage.
+Past a quadruple, each more marriage of trump or pinochle adds 30 points: five marriages of trump score 120, six score 150, and the same for pinochles.
 
-Apart from these restrictions, one card may count in several combinations. For example, the same Q♠ can be in a marriage, Queens around and a pinochle. A called card counts only in the bid winner's meld.
+Each card counts in only one run, double run, triple run or quadruple run. Apart from that and the restrictions above, one card may count in several combinations. For example, the same Q♠ can be in a marriage, Queens around and a pinochle. A called card counts only in the bid winner's meld.
 
-The bid winner must keep at least 4 cards out of their meld, to bury.
+A team's meld is its players' meld added together. It counts only if the team takes at least one trick in the hand (see Scoring).
+
+The bid winner must leave at least 4 cards out of their meld that they may bury (see below).
 
 ### Burying
 
-After the meld, the bid winner buries 4 cards that aren't in their meld, face down, and tells the table how many of them are trump. The buried cards go to their team's trick winnings and count for points at the end of the hand, when they are turned face up for everyone to see.
-
-Each team's meld is added up. It counts only if the team takes at least one trick in the hand.
+After the meld, the bid winner buries 4 cards face down, and tells the table how many of them are trump. They may bury any of their cards except those in their meld and those they showed for a call (the rest of the combination they called for), even if no teammate had the called card. The buried cards go to their team's trick winnings and count for points at the end of the hand, when they are turned face up for everyone to see.
 
 ### Tricks
 
@@ -134,7 +139,7 @@ The other team has no bid to make. If it took at least one trick, it scores its 
 
 ## Winning
 
-The game ends after the hand in which a team reaches 1000 points or more; that team wins. If both teams reach 1000 in the same hand, the team that won the bid in that hand wins, whatever the scores.
+The game ends after the hand in which a team reaches the winning score or more: 500 points with 4 players, 1000 with 6 or 8. That team wins. If both teams reach it in the same hand, the team that won the bid in that hand wins, whatever the scores.
 
 A team may concede the game at any point. It concedes when a majority of its players concede.
 

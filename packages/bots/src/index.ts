@@ -17,6 +17,7 @@ import {
   cardKind,
   cardsFor,
   handSize,
+  heldForCalls,
   isCounter,
   lastTrickBonus,
   lowestBid,
@@ -42,13 +43,37 @@ export const TUNING = {
   teammateUnknown: 5,
   /** The share of all trick points the bid winner's team can expect, with an average hand. */
   share: 0.5,
-  /** What the kitty adds for the bid winner, on average. */
-  kitty: 4,
-  /** How far below its estimate a player stops raising, for safety: by number of players. */
-  margin4: 6,
-  margin6: 7,
-  margin8: 5,
+  /** What the blind adds for the bid winner, on average. */
+  blind: 4,
+  /**
+   * How far below its estimate a player stops raising, by number of players. Negative where the
+   * estimate runs low (signals report only the meld a teammate can count on), so players go above it.
+   */
+  margin4: -3,
+  margin6: -10,
+  margin8: -18,
+  /** A hand is strong if its best call would add this much meld, or it holds this much already. */
+  strong: 60,
+  /** A hand is very strong if, with its best call, it would have this much meld (a double run). */
+  veryStrong: 150,
+  /**
+   * The least meld a call must add to be worth making: calling just a marriage (2 or 4) risks
+   * taking a card out of a teammate's more valuable meld.
+   */
+  minCall: 10,
+  /**
+   * The raise of the last of a team still bidding while the bid is at least `fastRoom` below its
+   * limit, so the bidding gets to its level quickly.
+   */
+  fastRaise: 5,
+  fastRoom: 15,
 };
+
+/** The raise and pass that says "I hold a double pinochle", so the bid winner doesn't call for one. */
+export const DOUBLE_PINOCHLE_SIGNAL = 3;
+/** What a teammate loses by giving up a card of a double pinochle: 30 down to 4. */
+const DOUBLE_PINOCHLE_LOSS = 26;
+const PINOCHLE_KINDS = ["Q-spades", "J-diamonds"];
 
 /** Chooses a move for the seat whose view this is. */
 export function chooseAction(view: PlayerView, _level: Level = "standard"): Action {
@@ -90,35 +115,60 @@ export function teammateHoldsChance(hand: readonly Card[], kind: string, players
   return 1 - none;
 }
 
-/** The meld a call is expected to add: the best call's gain, times the chance a teammate has the card. */
-export function expectedCallGain(hand: readonly Card[], trump: Suit, players: number): number {
+/**
+ * What calling could add: `expected` is the best call's gain times the chance a teammate has the
+ * card, and `most` the most any one call would add if a teammate has it.
+ */
+export function callGains(
+  hand: readonly Card[],
+  trump: Suit,
+  players: number,
+  /** Set when a teammate has signalled a double pinochle: calling a card of it costs them this. */
+  pinochleLoss = 0,
+): { expected: number; most: number } {
   const base = meldPoints(hand, trump);
-  let best = 0;
+  let expected = 0;
+  let most = 0;
   for (const kind of new Set(callChoices(hand, trump, players).map((choice) => choice.kind))) {
     const card = parseCardKind(kind);
     if (!card) continue;
-    const gain = meldPoints([...hand, { ...card, copy: 99 }], trump) - base;
-    best = Math.max(best, gain * teammateHoldsChance(hand, kind, players));
+    const gain = meldPoints([...hand, { ...card, copy: 99 }], trump) - base - (PINOCHLE_KINDS.includes(kind) ? pinochleLoss : 0);
+    if (gain < TUNING.minCall) continue;
+    expected = Math.max(expected, gain * teammateHoldsChance(hand, kind, players));
+    most = Math.max(most, gain);
   }
-  return best;
+  return { expected, most };
+}
+
+/** The meld a call is expected to add: the best call's gain, times the chance a teammate has the card. */
+export function expectedCallGain(hand: readonly Card[], trump: Suit, players: number): number {
+  return callGains(hand, trump, players).expected;
 }
 
 /**
  * The trump suit that gives the most meld (with what a call is expected to add) and the strongest
  * hand for tricks. `meld` is the meld in the hand; `call` what a call is expected to add.
  */
-export function bestTrump(hand: readonly Card[], players: number): { suit: Suit; meld: number; call: number; score: number } {
+export function bestTrump(
+  hand: readonly Card[],
+  players: number,
+  pinochleLoss = 0,
+): { suit: Suit; meld: number; call: number; mostCall: number; safeMeld: number; score: number } {
   // A hand doesn't change during the bidding, so its value is worked out once.
-  const key = `${players}:${hand.map(cardId).join(",")}`;
+  const key = `${players}:${pinochleLoss}:${hand.map(cardId).join(",")}`;
   const known = trumpCache.get(key);
   if (known) return known;
-  let best = { suit: SUITS[0] as Suit, meld: -1, call: 0, score: -Infinity };
+  let best = { suit: SUITS[0] as Suit, meld: -1, call: 0, mostCall: 0, safeMeld: 0, score: -Infinity };
+  const melds = new Map<Suit, number>();
   for (const suit of SUITS) {
     const meld = meldPoints(hand, suit);
-    const call = expectedCallGain(hand, suit, players);
+    melds.set(suit, meld);
+    const { expected: call, most: mostCall } = callGains(hand, suit, players, pinochleLoss);
     const score = meld + call + trickShare(hand, suit, players);
-    if (score > best.score) best = { suit, meld, call, score };
+    if (score > best.score) best = { suit, meld, call, mostCall, safeMeld: 0, score };
   }
+  // The meld it can count on if a teammate names trump: the least with any other suit.
+  best.safeMeld = Math.min(...SUITS.filter((suit) => suit !== best.suit).map((suit) => melds.get(suit) ?? 0));
   if (trumpCache.size > 200) trumpCache.clear();
   trumpCache.set(key, best);
   return best;
@@ -159,6 +209,44 @@ export function signals(view: PlayerView): number[] {
   return signalled;
 }
 
+/** How strong a hand is: 1 ordinary, 2 strong, 3 very strong (a double run, say). */
+export type Strength = 1 | 2 | 3;
+
+/**
+ * The strength each seat has shown by its biggest raise without passing: 2 for a raise of 2, 3 for
+ * 3 or more, 1 otherwise (an opening bid counts from the lowest bid). 0 for a seat that hasn't bid.
+ */
+export function shownStrength(view: Pick<PlayerView, "bids" | "playerCount">): number[] {
+  const shown = Array(view.playerCount).fill(0) as number[];
+  let current: number | null = null;
+  for (const entry of view.bids) {
+    if (entry.bid === null) continue;
+    if (!entry.pass) {
+      const raise = entry.bid - (current ?? lowestBid(view.playerCount));
+      shown[entry.seat] = Math.max(shown[entry.seat] ?? 0, raise >= 3 ? 3 : raise === 2 ? 2 : 1);
+    }
+    current = entry.bid;
+  }
+  return shown;
+}
+
+/** Whether a teammate of this seat has raised by exactly 3 and passed: they hold a double pinochle. */
+export function teammateDoublePinochle(view: Pick<PlayerView, "bids" | "playerCount" | "seat">): boolean {
+  let current: number | null = null;
+  for (const entry of view.bids) {
+    if (entry.bid === null) continue;
+    const raise = entry.bid - (current ?? lowestBid(view.playerCount));
+    if (entry.pass && raise === DOUBLE_PINOCHLE_SIGNAL && entry.seat !== view.seat && teamOf(entry.seat) === teamOf(view.seat)) {
+      return true;
+    }
+    current = entry.bid;
+  }
+  return false;
+}
+
+const holdsDoublePinochle = (hand: readonly Card[]) =>
+  PINOCHLE_KINDS.every((kind) => hand.filter((c) => cardKind(c) === kind).length >= 2);
+
 /** What a teammate did in the bidding: signalled meld, bid, passed without bidding, or not yet bid. */
 export function bidBehaviour(view: Pick<PlayerView, "bids">, seat: number): "signalled" | "bid" | "passed" | "unknown" {
   const own = view.bids.filter((b) => b.seat === seat);
@@ -182,9 +270,9 @@ function teammateMeld(view: PlayerView, seat: number, signalled: number): number
 }
 
 /** What this seat's team can expect to make if it wins the bid. */
-export function teamEstimate(view: PlayerView): { total: number; meld: number } {
+export function teamEstimate(view: PlayerView): { total: number; meld: number; safeMeld: number; strength: Strength } {
   const players = view.playerCount;
-  const trump = bestTrump(view.hand, players);
+  const trump = bestTrump(view.hand, players, teammateDoublePinochle(view) ? DOUBLE_PINOCHLE_LOSS : 0);
   const signalled = signals(view);
   let teammates = 0;
   for (let seat = 0; seat < players; seat++) {
@@ -192,23 +280,52 @@ export function teamEstimate(view: PlayerView): { total: number; meld: number } 
     teammates += teammateMeld(view, seat, signalled[seat] ?? 0);
   }
   const margin = { 4: TUNING.margin4, 6: TUNING.margin6, 8: TUNING.margin8 }[players] ?? 0;
-  const total = trump.meld + trump.call + teammates + trickShare(view.hand, trump.suit, players) + TUNING.kitty - margin;
-  return { total: Math.floor(total), meld: trump.meld };
+  const total = trump.meld + trump.call + teammates + trickShare(view.hand, trump.suit, players) + TUNING.blind - margin;
+  const strength: Strength =
+    trump.meld + trump.mostCall >= TUNING.veryStrong ? 3 : trump.mostCall >= TUNING.strong || trump.meld >= TUNING.strong ? 2 : 1;
+  return { total: Math.floor(total), meld: trump.meld, safeMeld: trump.safeMeld, strength };
 }
 
+/**
+ * A bid, as a team. A player raises by 2 to show a strong hand, or by 3 to show a very strong one
+ * (once, while a teammate is still in to be told), and otherwise by 1. It steps aside for a teammate
+ * who has bid showing a hand at least as strong; the last of a team still bidding goes on to its
+ * limit. Dropping out, a player with meld raises and passes: by 3 exactly for a double pinochle,
+ * when that is most of its meld, and otherwise by 1 for each 10 points of meld it can count on
+ * whoever names trump (never 3).
+ */
 function chooseBid(view: PlayerView): Action {
   const bids = view.legalActions.filter((a): a is Extract<Action, { type: "bid" }> => a.type === "bid");
   const lowest = bids[0]?.bid ?? Infinity;
-  const { total, meld } = teamEstimate(view);
-  const teammateHigh = view.highBidder !== null && teamOf(view.highBidder) === teamOf(view.seat);
+  const highest = bids.at(-1)?.bid ?? -Infinity;
+  const { total, safeMeld, strength } = teamEstimate(view);
+  const team = teamOf(view.seat);
   const signalledAlready = view.bids.some((b) => b.seat === view.seat && b.pass && b.bid !== null);
   const current = view.currentBid ?? lowestBid(view.playerCount);
-  const signal = Math.min(10, Math.max(1, Math.round(meld / 10)));
-  const teammateIn = view.passed.some((p, seat) => !p && seat !== view.seat && teamOf(seat) === teamOf(view.seat));
+  const shown = shownStrength(view);
+  const teammatesIn = view.passed.flatMap((p, seat) => (!p && seat !== view.seat && teamOf(seat) === team ? [seat] : []));
+  // Teammates still in who have bid showing a hand at least as strong as this one.
+  const asStrong = teammatesIn.filter((seat) => (shown[seat] ?? 0) >= strength);
 
-  // Don't outbid a teammate, except to signal meld.
-  if (!teammateHigh && lowest <= total) return { type: "bid", bid: lowest, pass: false };
-  if (meld >= 10 && !signalledAlready && teammateIn && current + signal <= total && current + signal >= lowest) {
+  if (asStrong.length === 0) {
+    // Jump to show its strength, once, if there is a teammate still in to tell; else the least raise.
+    const tell = strength > 1 && (shown[view.seat] ?? 0) < strength && teammatesIn.length > 0;
+    // The last of its team, far below its limit, raises in bigger steps (no teammate reads them).
+    const room = total - current;
+    const step = tell ? strength : teammatesIn.length === 0 && view.currentBid !== null && room >= TUNING.fastRoom ? TUNING.fastRaise : 1;
+    const wanted = view.currentBid === null ? current + (step > 1 ? step : 0) : current + step;
+    const raise = Math.min(Math.max(lowest, wanted), highest);
+    const raiseTo = raise <= total ? raise : lowest <= total ? lowest : null;
+    // It outbids a teammate only to take over the bidding with a stronger hand.
+    const teammateHigh = view.highBidder !== null && teamOf(view.highBidder) === team;
+    if (raiseTo !== null && (!teammateHigh || strength > (shown[view.highBidder!] ?? 0))) {
+      return { type: "bid", bid: raiseTo, pass: false };
+    }
+  }
+  let signal = Math.min(10, Math.round(safeMeld / 10));
+  if (holdsDoublePinochle(view.hand) && signal <= DOUBLE_PINOCHLE_SIGNAL + 1) signal = DOUBLE_PINOCHLE_SIGNAL;
+  else if (signal === DOUBLE_PINOCHLE_SIGNAL) signal = 2;
+  if (signal >= 1 && !signalledAlready && teammatesIn.length > 0 && current + signal <= total && current + signal >= lowest) {
     return { type: "bid", bid: current + signal, pass: true };
   }
   return { type: "pass" };
@@ -228,8 +345,13 @@ function chooseCall(view: PlayerView): Action {
     if (!kind) continue;
     const called = { ...kind, copy: 99 };
     const cards = [...view.hand, called];
-    const gain = meldPoints(cards, trump, bestMeld(cards, trump, { own, keepFree: BURY_SIZE })) - now;
-    if (gain > best.gain) best = { action, gain };
+    // The cards held for the call can't be buried, so the meld must leave 4 others out.
+    const held = new Set(heldForCalls(view.hand, [action], trump));
+    const free = own.filter((id) => !held.has(id));
+    // A card of a teammate's double pinochle costs them more than it would add.
+    const cost = PINOCHLE_KINDS.includes(action.kind) && teammateDoublePinochle(view) ? DOUBLE_PINOCHLE_LOSS : 0;
+    const gain = meldPoints(cards, trump, bestMeld(cards, trump, { own: free, keepFree: BURY_SIZE })) - now - cost;
+    if (gain >= TUNING.minCall && gain > best.gain) best = { action, gain };
   }
   return best.action;
 }

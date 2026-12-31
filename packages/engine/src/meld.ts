@@ -3,9 +3,9 @@
 //
 // A meld is declared as a list of units: one run, one marriage, one pinochle, one around, one
 // roundhouse or the trump 9, each with the exact cards in it. Doubles, triples and quadruples are
-// several units of the same kind, and scoring groups them: two runs score as a double run. More
-// units than the biggest combination score as that combination plus the rest, so five runs are a
-// quadruple run and a run.
+// several units of the same kind, and scoring groups them: two runs score as a double run. Past a
+// quadruple, each more marriage of trump or pinochle adds 30; more units of anything else than its
+// biggest combination score as that combination plus the rest.
 
 import { type Card, type Rank, type Suit, SUITS, cardId, cardKind } from "./cards";
 
@@ -39,19 +39,21 @@ export interface ScoredCombination {
 const RUN_RANKS: readonly Rank[] = ["A", "10", "K", "Q", "J"];
 const ROUNDHOUSE_RANKS: readonly Rank[] = ["K", "Q"];
 
-/** Points by level, from the single up to the biggest combination. */
-const RUN_POINTS = [15, 150, 225, 300];
+/** Points by level, from the single up to the biggest combination in the table. */
+const RUN_POINTS = [15, 150, 300, 600];
 const TRUMP_MARRIAGE_POINTS = [4, 30, 60, 90];
 const OTHER_MARRIAGE_POINTS = [2];
 const PINOCHLE_POINTS = [4, 30, 60, 90];
 const AROUND_POINTS: Record<AroundRank, number[]> = {
-  A: [10, 100, 150],
-  K: [8, 80, 120],
-  Q: [6, 60, 90],
-  J: [4, 40, 60],
+  A: [10, 100, 200, 400],
+  K: [8, 80, 160, 320],
+  Q: [6, 60, 120, 240],
+  J: [4, 40, 80, 160],
 };
-const ROUNDHOUSE_POINTS = [25];
+const ROUNDHOUSE_POINTS = [25, 250];
 const TRUMP_NINE_POINTS = [1];
+/** Past a quadruple, each more marriage of trump or pinochle adds this much: five score 120. */
+const PAST_QUADRUPLE_POINTS = 30;
 
 function pointsTable(kind: MeldKind, trump: Suit, suit?: Suit, rank?: AroundRank): number[] {
   switch (kind) {
@@ -70,15 +72,24 @@ function pointsTable(kind: MeldKind, trump: Suit, suit?: Suit, rank?: AroundRank
   }
 }
 
-/** The biggest level of a combination: 3 for runs, 1 for a marriage outside trump, and so on. */
+/** The biggest level of a combination in the table: 4 for runs, 1 for a marriage outside trump, and so on. */
 export function maxLevel(kind: MeldKind, trump: Suit, suit?: Suit): number {
   return pointsTable(kind, trump, suit).length;
 }
 
-/** Splits `count` units into the biggest combination as often as it fits, plus the rest. */
-function levels(count: number, max: number): number[] {
-  const result: number[] = [];
-  for (let left = count; left > 0; left -= Math.min(left, max)) result.push(Math.min(left, max));
+/**
+ * The combinations `count` units of a kind score as, each as [level, points]. Marriages of trump and
+ * pinochles make one combination, adding 30 a unit past the table; anything else splits into its
+ * biggest combination as often as it fits, plus the rest.
+ */
+function levelsAndPoints(count: number, kind: MeldKind, trump: Suit, suit?: Suit, rank?: AroundRank): [number, number][] {
+  const table = pointsTable(kind, trump, suit, rank);
+  const max = table.length;
+  if (kind === "pinochle" || (kind === "marriage" && suit === trump)) {
+    return [[count, count <= max ? table[count - 1]! : table[max - 1]! + PAST_QUADRUPLE_POINTS * (count - max)]];
+  }
+  const result: [number, number][] = [];
+  for (let left = count; left > 0; left -= Math.min(left, max)) result.push([Math.min(left, max), table[Math.min(left, max) - 1]!]);
   return result;
 }
 
@@ -102,6 +113,42 @@ export function unitKinds(kind: MeldKind, trump: Suit, suit?: Suit, rank?: Aroun
   }
 }
 
+/**
+ * The combination some cards make exactly, single or several times over (six cards K Q K Q K Q of
+ * a suit make three marriages), as units ready to declare. An empty list if they make none.
+ */
+export function unitsFor(cards: readonly Card[], trump: Suit): MeldUnit[] {
+  if (cards.length === 0) return [];
+  const kinds = cards.map(cardKind).sort().join();
+  const candidates: Omit<MeldUnit, "cards">[] = [
+    { kind: "run" },
+    ...SUITS.map((suit) => ({ kind: "marriage" as const, suit })),
+    { kind: "pinochle" },
+    ...AROUND_RANKS.map((rank) => ({ kind: "around" as const, rank })),
+    { kind: "roundhouse" },
+    { kind: "trumpNine" },
+  ];
+  for (const candidate of candidates) {
+    const needed = unitKinds(candidate.kind, trump, candidate.suit, candidate.rank);
+    if (!needed || cards.length % needed.length !== 0) continue;
+    const times = cards.length / needed.length;
+    if (Array.from({ length: times }, () => needed).flat().sort().join() !== kinds) continue;
+    // The n-th unit takes the n-th tapped card of each kind it needs.
+    const left = [...cards];
+    return Array.from({ length: times }, () => ({
+      ...candidate,
+      cards: needed.map((kind) => cardId(left.splice(left.findIndex((c) => cardKind(c) === kind), 1)[0]!)),
+    }));
+  }
+  return [];
+}
+
+/** The single combination some cards make exactly, as a unit ready to declare, or null if none. */
+export function unitFor(cards: readonly Card[], trump: Suit): MeldUnit | null {
+  const units = unitsFor(cards, trump);
+  return units.length === 1 ? units[0]! : null;
+}
+
 /** The card kinds a whole combination needs, with repeats: a double run needs two of each. */
 export function combinationKinds(combination: Combination, trump: Suit): string[] | null {
   const { kind, level, suit, rank } = combination;
@@ -110,7 +157,7 @@ export function combinationKinds(combination: Combination, trump: Suit): string[
   return kinds && Array.from({ length: level }, () => kinds).flat();
 }
 
-const LEVEL_NAMES = ["", "Double ", "Triple ", "Quadruple "];
+const LEVEL_NAMES = ["", "Double ", "Triple ", "Quadruple ", "Quintuple ", "Sextuple ", "Septuple ", "Octuple "];
 
 /** The name RULES.md gives a combination, like "Double run" or "Aces around". */
 export function combinationName(combination: Combination): string {
@@ -150,12 +197,11 @@ export function scoreMeld(units: readonly MeldUnit[], trump: Suit): { points: nu
   for (const kind of MELD_KINDS) {
     for (const group of groups.values()) {
       if (group.kind !== kind) continue;
-      const table = pointsTable(kind, trump, group.suit, group.rank);
-      for (const level of levels(group.count, table.length)) {
+      for (const [level, points] of levelsAndPoints(group.count, kind, trump, group.suit, group.rank)) {
         const combination: Combination = { kind, level };
         if (group.suit) combination.suit = group.suit;
         if (group.rank) combination.rank = group.rank;
-        combinations.push({ combination, points: table[level - 1] ?? 0 });
+        combinations.push({ combination, points });
       }
     }
   }
@@ -165,7 +211,10 @@ export function scoreMeld(units: readonly MeldUnit[], trump: Suit): { points: nu
 export interface MeldOptions {
   /** How many of the `own` cards must stay out of the meld: 4 for the bid winner, to bury. */
   keepFree?: number;
-  /** The ids of the player's own cards, as against called cards. All the cards, if left out. */
+  /**
+   * The ids of the cards that may be left out to bury: the player's own, less any held for a call.
+   * All the cards, if left out.
+   */
   own?: readonly string[];
 }
 
@@ -220,7 +269,7 @@ export function checkMeld(
   const own = options.own ?? [...byId.keys()];
   const free = own.filter((id) => !uses.has(id)).length;
   if (free < (options.keepFree ?? 0)) {
-    return { ok: false, error: `Leave at least ${options.keepFree} of your cards out of your meld, to bury` };
+    return { ok: false, error: `Leave at least ${options.keepFree} of your cards out of your meld, besides any held for a call, to bury` };
   }
   return { ok: true, ...scoreMeld(units, trump) };
 }

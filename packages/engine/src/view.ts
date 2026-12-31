@@ -1,4 +1,4 @@
-// What one seat may see of a game. Other players' cards are never in it, nor the kitty before the
+// What one seat may see of a game. Other players' cards are never in it, nor the blind before the
 // bidding ends, nor the buried cards before the hand is over (except to the bid winner), so they
 // are never in anything a player's device receives.
 
@@ -13,6 +13,8 @@ import {
   type Team,
   type Trick,
   buryableCards,
+  callKeptCards,
+  meldCards,
   legalActions,
 } from "./game";
 import type { MeldUnit } from "./meld";
@@ -28,8 +30,8 @@ export interface PlayerView {
   hand: Card[];
   /** How many cards each seat holds. */
   handSizes: number[];
-  /** The kitty, once the bidding is over. */
-  kitty: Card[] | null;
+  /** The blind, once the bidding is over. */
+  blind: Card[] | null;
   bids: BidEntry[];
   currentBid: number | null;
   highBidder: number | null;
@@ -48,6 +50,16 @@ export interface PlayerView {
   buriedTrump: number | null;
   /** For the bid winner while burying, the cards they may bury. */
   buryable: string[];
+  /**
+   * The bid winner's cards kept back by their calls, which can't be buried. Everyone sees them: the
+   * bid winner shows them to the table when calling.
+   */
+  callKept: string[];
+  /**
+   * While this seat declares meld: the cards it may meld with (its own, less any called away, and
+   * for the bid winner the called cards), and which of them may be left out to bury (see meldCards).
+   */
+  meldable: { cards: Card[]; own: string[] } | null;
   /** The completed tricks of this hand, which everyone saw played. */
   tricks: Trick[];
   currentTrick: Trick | null;
@@ -78,7 +90,7 @@ export function view(state: GameState, seat: number): PlayerView {
     dealer: state.dealer,
     hand: state.hands[seat] ?? [],
     handSizes: state.hands.map((hand) => hand.length),
-    kitty: bidding ? null : state.kitty,
+    blind: bidding ? null : state.blind,
     bids: state.bids,
     currentBid: state.currentBid,
     highBidder: state.highBidder,
@@ -93,6 +105,11 @@ export function view(state: GameState, seat: number): PlayerView {
     buried: state.buried.length > 0 && (isBidWinner || handDone) ? state.buried : null,
     buriedTrump: state.buriedTrump,
     buryable: state.phase === "burying" && isBidWinner ? buryableCards(state).map(cardId) : [],
+    callKept: callKeptCards(state),
+    meldable:
+      state.phase === "meld" && state.melds[seat] === null
+        ? (({ available, own }) => ({ cards: available, own }))(meldCards(state, seat))
+        : null,
     tricks: state.tricks,
     currentTrick: state.currentTrick,
     trickPoints: state.trickPoints,
